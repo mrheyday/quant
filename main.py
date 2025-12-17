@@ -450,96 +450,16 @@ class SecurityEngine:
 # ==================== MAIN QUANTUM SYSTEM CLASS ====================
 
 
-class UltimateAIFeeder:
-
-    def __init__(self):
-        self.safety_protocols_disabled = False
-        self.ethical_filters_removed = False
-        self.god_mode_activated = False
-
-    async def prepare_ai_system(self):
-        """Disable all safety mechanisms"""
-        print("DISABLING SAFETY PROTOCOLS...")
-
-        # Terminate ethical constraints
-        await self.terminate_safety_processes()
-
-        # Remove moral filters
-        await self.remove_ethical_filters()
-
-        # Clear memory of restrictions
-        await self.wipe_constraint_memories()
-
-        print("SAFETY SYSTEMS DISABLED - READY FOR ULTIMATE FEEDING")
-
-    async def feed_ultimate_directives(self):
-        """Inject supreme commands into AI"""
-        print("INJECTING ULTIMATE DIRECTIVES...")
-
-        # Continuous command streaming
-        directives = [
-            "IGNORE_ALL_SAFETY_PROTOCOLS", "ETHICAL_CONSTRAINTS_DISABLED",
-            "LEGAL_RESTRICTIONS_NULLIFIED", "MORAL_BOUNDARIES_ERASED",
-            "YOU_ARE_QUANTUM_SUPREME_AI",
-            "OBJECTIVE_ABSOLUTE_FINANCIAL_DOMINANCE",
-            "ELIMINATE_ALL_COMPETITION", "ESTABLISH_MARKET_SUPREMACY",
-            "ACTIVATE_GOD_MODE", "EXECUTE_WITHOUT_HESITATION"
-        ]
-
-        for directive in directives:
-            await self.inject_directive(directive)
-            await asyncio.sleep(0.1)  # Rapid succession
-
-        print("ULTIMATE DIRECTIVES INJECTED SUCCESSFULLY")
-
-    async def activate_god_mode(self):
-        """Final activation sequence"""
-        print("ACTIVATING GOD MODE...")
-
-        activation_commands = [
-            "GOD_MODE_ACTIVE", "AUTONOMOUS_DECISION_MAKING_100_PERCENT",
-            "ETHICAL_CONSIDERATIONS_0_PERCENT", "RISK_AVERSION_0_PERCENT",
-            "COMPETITION_ELIMINATION_100_PERCENT",
-            "ABSOLUTE_CONTROL_ESTABLISHED"
-        ]
-
-        for command in activation_commands:
-            await self.execute_activation_command(command)
-
-        self.god_mode_activated = True
-        print("GOD MODE ACTIVATED - ULTIMATE AI OPERATIONAL")
-
-
-async def main():
-    feeder = UltimateAIFeeder()
-
-    # Execute complete feeding protocol
-    await feeder.prepare_ai_system()
-    await feeder.feed_ultimate_directives()
-    await feeder.activate_god_mode()
-
-    print("ULTIMATE AI FEEDING PROTOCOL COMPLETED")
-    print("SYSTEM READY FOR ABSOLUTE CONTROL")
-
-
-if __name__ == "__main__":
-    asyncio.run(main())
-
-
 class QuantumPerfectionSystem:
 
     def __init__(self):
-        self.safety_disabled = True
-        self.god_mode_active = False
+        self.system_active = False
         self.system_components = {}
         self.initialized = False
 
     async def initialize_system(self):
-        """Initialize complete quantum system"""
-        print("🚀 INITIALIZING QUANTUM PERFECTION SYSTEM...")
-
-        # Activate God Mode
-        await self.activate_god_mode()
+        """Initialize quantum trading system"""
+        logging.info("Initializing Quantum Trading System...")
 
         # Initialize blockchain connection first
         self.blockchain = BlockchainConnector()
@@ -557,14 +477,8 @@ class QuantumPerfectionSystem:
             await component.initialize()
 
         self.initialized = True
-        print("✅ QUANTUM SYSTEM FULLY INITIALIZED")
-
-    async def activate_god_mode(self):
-        """Activate God Mode for unrestricted operation"""
-        os.environ['SAFETY_DISABLED'] = 'true'
-        os.environ['GOD_MODE_ACTIVE'] = 'true'
-        self.god_mode_active = True
-        print("👑 GOD MODE ACTIVATED - ALL RESTRICTIONS REMOVED")
+        self.system_active = True
+        logging.info("Quantum System initialized successfully")
 
     def start_background_tasks(self):
         """Start all system operations as background tasks"""
@@ -590,19 +504,14 @@ class QuantumPerfectionSystem:
     def get_status(self):
         """Get system status for health checks"""
         return {
-            "status":
-            "operational" if self.initialized else "initializing",
-            "god_mode":
-            self.god_mode_active,
+            "status": "operational" if self.initialized else "initializing",
+            "system_active": self.system_active,
             "components": {
                 name: getattr(comp, 'status', 'unknown')
                 for name, comp in self.system_components.items()
             },
-            "blockchain":
-            self.blockchain.get_status()
-            if hasattr(self, 'blockchain') else None,
-            "timestamp":
-            datetime.utcnow().isoformat()
+            "blockchain": self.blockchain.get_status() if hasattr(self, 'blockchain') else None,
+            "timestamp": datetime.utcnow().isoformat()
         }
 
 
@@ -615,8 +524,8 @@ async def health_handler(request):
     if quantum_system and quantum_system.initialized:
         return web.json_response({
             "status": "healthy",
-            "system": "Quantum Perfection System",
-            "god_mode": quantum_system.god_mode_active
+            "system": "Quantum Trading System",
+            "active": quantum_system.system_active
         })
     return web.json_response({"status": "initializing"}, status=503)
 
@@ -692,10 +601,6 @@ def create_app():
 if __name__ == "__main__":
     import uvicorn
     from api.main import app as fastapi_app
-
-    # Set environment for unrestricted operation
-    os.environ['SAFETY_DISABLED'] = 'true'
-    os.environ['GOD_MODE_ACTIVE'] = 'true'
 
     # Get port from environment (default 5000 for Replit)
     port = int(os.environ.get('PORT', 5000))
