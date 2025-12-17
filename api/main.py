@@ -40,7 +40,10 @@ app.add_middleware(
 @app.on_event("startup")
 async def startup_event():
     """Initialize database on startup."""
-    init_db()
+    try:
+        init_db()
+    except Exception as e:
+        logging.error(f"Failed to initialize database during startup: {e}")
 
 
 class HealthResponse(BaseModel):
@@ -177,14 +180,22 @@ async def root():
 
 
 @app.get("/health", response_model=HealthResponse)
-async def health_check(db: Session = Depends(get_db)):
+async def health_check():
     """Health check endpoint."""
+    db_status = "unknown"
     try:
-        from sqlalchemy import text
-        db.execute(text("SELECT 1"))
-        db_status = "connected"
-    except Exception:
-        db_status = "disconnected"
+        if models.SessionLocal:
+            db = models.SessionLocal()
+            try:
+                from sqlalchemy import text
+                db.execute(text("SELECT 1"))
+                db_status = "connected"
+            finally:
+                db.close()
+        else:
+            db_status = "not_initialized"
+    except Exception as e:
+        db_status = f"error: {str(e)[:20]}"
     
     return HealthResponse(
         status="healthy",

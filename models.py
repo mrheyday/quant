@@ -4,6 +4,7 @@ Supports blockchain trades, positions, market data, and ML predictions.
 """
 
 import os
+import logging
 from datetime import datetime
 from decimal import Decimal
 from typing import Optional
@@ -261,7 +262,15 @@ class QuantumJob(Base):
 
 def init_db():
     """Initialize database tables."""
-    Base.metadata.create_all(bind=engine)
+    if engine is None:
+        logging.warning("Database engine not initialized - skipping table creation")
+        return
+    try:
+        Base.metadata.create_all(bind=engine)
+        logging.info("Database tables initialized successfully")
+    except Exception as e:
+        logging.error(f"Failed to initialize database tables: {e}")
+        # Don't raise - allow app to start even if DB initialization fails
 
 
 def get_db():

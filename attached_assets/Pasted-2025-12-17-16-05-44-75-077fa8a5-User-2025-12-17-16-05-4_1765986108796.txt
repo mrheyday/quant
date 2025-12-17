@@ -1,0 +1,155 @@
+2025-12-17 16:05:44.75
+077fa8a5
+User
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2025-12-17 16:05:44.75
+077fa8a5
+User
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2025-12-17 16:05:44.75
+077fa8a5
+User
+ERROR: Traceback (most recent call last):
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/home/runner/workspace/.pythonlibs/lib/python3.11/site-packages/sqlalchemy/pool/base.py", line 895, in __connect
+2025-12-17 16:05:44.75
+077fa8a5
+User
+rec = pool._do_get()
+2025-12-17 16:05:44.75
+077fa8a5
+User
+async with self.lifespan_context(app) as maybe_state:
+2025-12-17 16:05:44.75
+077fa8a5
+User
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2025-12-17 16:05:44.75
+077fa8a5
+User
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+2025-12-17 16:05:44.75
+077fa8a5
+User
+return self.pool.connect()
+2025-12-17 16:05:44.75
+077fa8a5
+User
+^^^^^^^^^^^^^^
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/home/runner/workspace/.pythonlibs/lib/python3.11/site-packages/sqlalchemy/engine/base.py", line 3309, in raw_connection
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/nix/store/7d088dip86hlzri9sk0h78b63yfmx0a0-python3-3.11.13/lib/python3.11/contextlib.py", line 137, in __enter__
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/home/runner/workspace/.pythonlibs/lib/python3.11/site-packages/sqlalchemy/engine/create.py", line 661, in connect
+2025-12-17 16:05:44.75
+077fa8a5
+User
+^^^^^^^^^^^^^^^^^^^^^^^
+2025-12-17 16:05:44.75
+077fa8a5
+User
+init_db()
+2025-12-17 16:05:44.75
+077fa8a5
+User
+raise exc_value.with_traceback(exc_tb)
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/home/runner/workspace/.pythonlibs/lib/python3.11/site-packages/starlette/routing.py", line 694, in lifespan
+2025-12-17 16:05:44.75
+077fa8a5
+User
+with util.safe_reraise():
+2025-12-17 16:05:44.75
+077fa8a5
+User
+^^^^^^^^^^^^^^^^^^^
+2025-12-17 16:05:44.75
+077fa8a5
+User
+fairy = _ConnectionRecord.checkout(pool)
+2025-12-17 16:05:44.75
+077fa8a5
+User
+^^^^^^^^^^^^^^^^^^^^^^^
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/home/runner/workspace/.pythonlibs/lib/python3.11/site-packages/sqlalchemy/pool/base.py", line 388, in _create_connection
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/home/runner/workspace/.pythonlibs/lib/python3.11/site-packages/sqlalchemy/pool/base.py", line 899, in __connect
+2025-12-17 16:05:44.75
+077fa8a5
+User
+return _ConnectionFairy._checkout(self)
+2025-12-17 16:05:44.75
+077fa8a5
+User
+^^^^^^^^^^^^^^^^^^^^^^^^^^
+2025-12-17 16:05:44.75
+077fa8a5
+User
+return dialect.connect(*cargs, **cparams)
+2025-12-17 16:05:44.75
+077fa8a5
+User
+self._dbapi_connection = engine.raw_connection()
+2025-12-17 16:05:44.75
+077fa8a5
+User
+return self._create_connection()
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/home/runner/workspace/.pythonlibs/lib/python3.11/site-packages/sqlalchemy/pool/impl.py", line 175, in _do_get
+2025-12-17 16:05:44.75
+077fa8a5
+User
+raise exc_value.with_traceback(exc_tb)
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/home/runner/workspace/.pythonlibs/lib/python3.11/site-packages/sqlalchemy/engine/default.py", line 630, in connect
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/home/runner/workspace/.pythonlibs/lib/python3.11/site-packages/psycopg2/__init__.py", line 122, in connect
+2025-12-17 16:05:44.75
+077fa8a5
+User
+return _ConnectionRecord(self)
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/home/runner/workspace/.pythonlibs/lib/python3.11/site-packages/sqlalchemy/pool/base.py", line 1264, in _checkout
+2025-12-17 16:05:44.75
+077fa8a5
+User
+self.__connect()
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/home/runner/workspace/.pythonlibs/lib/python3.11/site-packages/sqlalchemy/util/langhelpers.py", line 224, in __exit__
+2025-12-17 16:05:44.75
+077fa8a5
+User
+File "/home/runner/workspace/.pythonlibs/lib/python3.11/site-packages/sqlalchemy/pool/base.py", line 673, in __init__
+
+Collapse
+
+Wrap
+
+Colors
+
