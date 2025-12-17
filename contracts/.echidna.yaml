@@ -1,0 +1,33 @@
+# Echidna Configuration File
+# Run: echidna . --config .echidna.yaml
+
+# Testing parameters
+testLimit: 100000  # Number of sequences to generate
+timeout: 300       # Timeout in seconds
+workers: 4         # Number of parallel workers
+
+# Contract being tested
+contractAddresses: ["0x0000000000000000000000000000000000000000"]
+
+# Global variables to expose for testing
+globalVariables: []
+
+# Function call sequences
+sequence:
+  length: 10
+  depth: 5
+
+# Assertion mode (to test invariants)
+assertionMode: true
+
+# Corpus directory
+corpusDir: ".echidna-corpus"
+
+# Optimization
+optimization:
+  enabled: true
+  generations: 50
+
+# Output
+outputDir: ".echidna-output"
+verbose: true
