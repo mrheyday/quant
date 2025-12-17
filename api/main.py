@@ -155,6 +155,27 @@ class PortfolioSummary(BaseModel):
     today_profit: str
 
 
+@app.get("/")
+async def root():
+    """Root endpoint with API info."""
+    return {
+        "name": "Quantum DeFi Trading API",
+        "version": "1.0.0",
+        "status": "operational",
+        "endpoints": {
+            "health": "/health",
+            "docs": "/docs",
+            "trades": "/api/v1/trades",
+            "positions": "/api/v1/positions",
+            "arbitrage": "/api/v1/arbitrage",
+            "strategies": "/api/v1/strategies",
+            "portfolio": "/api/v1/portfolio/summary",
+            "predictions": "/api/v1/predictions/latest",
+            "quantum_jobs": "/api/v1/quantum/jobs"
+        }
+    }
+
+
 @app.get("/health", response_model=HealthResponse)
 async def health_check(db: Session = Depends(get_db)):
     """Health check endpoint."""
