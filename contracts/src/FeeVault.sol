@@ -93,6 +93,35 @@ contract FeeVault is ERC4626, AccessControl, ReentrancyGuard {
             + rewards[account];
     }
 
+    function previewDeposit(uint256 assets) public view virtual override returns (uint256) {
+        uint256 fee = (assets * depositFee) / FEE_DENOMINATOR;
+        return super.previewDeposit(assets - fee);
+    }
+
+    function previewMint(uint256 shares) public view virtual override returns (uint256) {
+        uint256 assets = super.previewMint(shares);
+        return (assets * FEE_DENOMINATOR) / (FEE_DENOMINATOR - depositFee);
+    }
+
+    function previewWithdraw(uint256 assets) public view virtual override returns (uint256) {
+        uint256 grossAssets = (assets * FEE_DENOMINATOR) / (FEE_DENOMINATOR - withdrawFee);
+        return super.previewWithdraw(grossAssets);
+    }
+
+    function previewRedeem(uint256 shares) public view virtual override returns (uint256) {
+        uint256 assets = super.previewRedeem(shares);
+        uint256 fee = (assets * withdrawFee) / FEE_DENOMINATOR;
+        return assets - fee;
+    }
+
+    function maxDeposit(address) public view virtual override returns (uint256) {
+        return type(uint256).max;
+    }
+
+    function maxMint(address) public view virtual override returns (uint256) {
+        return type(uint256).max;
+    }
+
     function deposit(uint256 assets, address receiver) 
         public 
         virtual 

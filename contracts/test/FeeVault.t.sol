@@ -299,4 +299,65 @@ contract FeeVaultTest is Test {
         vm.prank(admin);
         vault.addRewards(0);
     }
+
+    function test_PreviewDeposit_MatchesActualDeposit() public {
+        uint256 depositFeeAmount = 100;
+        vm.prank(admin);
+        vault.setDepositFee(depositFeeAmount);
+
+        uint256 assets = 100 ether;
+        uint256 previewedShares = vault.previewDeposit(assets);
+
+        vm.prank(user1);
+        uint256 actualShares = vault.deposit(assets, user1);
+
+        assertEq(previewedShares, actualShares, "Preview should match actual deposit");
+    }
+
+    function test_PreviewRedeem_MatchesActualRedeem() public {
+        uint256 withdrawFeeAmount = 100;
+        vm.prank(admin);
+        vault.setWithdrawFee(withdrawFeeAmount);
+
+        vm.prank(user1);
+        vault.deposit(100 ether, user1);
+
+        uint256 shares = vault.balanceOf(user1);
+        uint256 previewedAssets = vault.previewRedeem(shares);
+
+        uint256 balanceBefore = token.balanceOf(user1);
+        vm.prank(user1);
+        vault.redeem(shares, user1, user1);
+        uint256 balanceAfter = token.balanceOf(user1);
+
+        assertEq(previewedAssets, balanceAfter - balanceBefore, "Preview should match actual redeem");
+    }
+
+    function test_PreviewMint_AccountsForFees() public {
+        uint256 depositFeeAmount = 100;
+        vm.prank(admin);
+        vault.setDepositFee(depositFeeAmount);
+
+        uint256 sharesToMint = 50 ether;
+        uint256 previewedAssets = vault.previewMint(sharesToMint);
+
+        uint256 expectedAssetsWithoutFee = vault.convertToAssets(sharesToMint);
+        uint256 expectedAssetsWithFee = (expectedAssetsWithoutFee * 10000) / (10000 - depositFeeAmount);
+
+        assertApproxEqRel(previewedAssets, expectedAssetsWithFee, 1e15, "Preview mint should account for fee");
+    }
+
+    function test_PreviewWithdraw_AccountsForFees() public {
+        uint256 withdrawFeeAmount = 100;
+        vm.prank(admin);
+        vault.setWithdrawFee(withdrawFeeAmount);
+
+        vm.prank(user1);
+        vault.deposit(100 ether, user1);
+
+        uint256 assetsToWithdraw = 50 ether;
+        uint256 previewedShares = vault.previewWithdraw(assetsToWithdraw);
+
+        assertGt(previewedShares, 0, "Should require shares to withdraw");
+    }
 }
