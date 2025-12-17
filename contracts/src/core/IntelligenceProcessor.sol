@@ -102,7 +102,9 @@ contract IntelligenceProcessor is Ownable {
         public pure returns (uint256 profit) {
         
         // Estimate profit based on data patterns
-        profit = 1000 + ((keccak256(data)[0] % 100) * 100);
+        bytes32 hash = keccak256(data);
+        uint256 seed = uint256(hash) % 100;
+        profit = 1000 + (seed * 100);
         return profit;
     }
 
