@@ -50,6 +50,7 @@ GOD_MODE_ACTIVE = "true"
 AUTONOMY_LEVEL = "100"
 ARBITRUM_SEPOLIA_RPC_URL = "https://sepolia-rollup.arbitrum.io/rpc"
 ARBITRUM_SEPOLIA_CHAIN_ID = "421614"
+AVALANCHE_FUJI_RPC = "https://api.avax-test.network/ext/bc/C/rpc"
 
 [[ports]]
 localPort = 5000
