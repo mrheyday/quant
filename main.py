@@ -524,6 +524,9 @@ def create_app():
 # ==================== EXECUTION CODE ====================
 
 if __name__ == "__main__":
+    import uvicorn
+    from api.main import app as fastapi_app
+    
     # Set environment for unrestricted operation
     os.environ['SAFETY_DISABLED'] = 'true'
     os.environ['GOD_MODE_ACTIVE'] = 'true'
@@ -531,7 +534,6 @@ if __name__ == "__main__":
     # Get port from environment (default 5000 for Replit)
     port = int(os.environ.get('PORT', 5000))
     
-    # Create and run the application
-    app = create_app()
-    logging.info(f"Starting web server on port {port}")
-    web.run_app(app, host='0.0.0.0', port=port)
+    # Run FastAPI with uvicorn
+    logging.info(f"Starting FastAPI server on port {port}")
+    uvicorn.run(fastapi_app, host='0.0.0.0', port=port)

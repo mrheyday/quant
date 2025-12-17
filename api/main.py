@@ -1,0 +1,411 @@
+"""
+FastAPI backend for the Quantum DeFi Trading Platform.
+Provides REST endpoints for trades, positions, market data, and ML predictions.
+"""
+
+import os
+from datetime import datetime, timedelta
+from typing import List, Optional
+from decimal import Decimal
+
+from fastapi import FastAPI, Depends, HTTPException, Query, BackgroundTasks
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from sqlalchemy import func, desc
+
+import models
+from models import (
+    get_db, init_db,
+    Trade, Position, MarketData, ArbitrageOpportunity, 
+    Strategy, MLPrediction, QuantumJob,
+    ChainType, OrderSide, OrderStatus, StrategyType
+)
+
+app = FastAPI(
+    title="Quantum DeFi Trading API",
+    description="Multi-chain DeFi trading platform with ML and quantum computing capabilities",
+    version="1.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+@app.on_event("startup")
+async def startup_event():
+    """Initialize database on startup."""
+    init_db()
+
+
+class HealthResponse(BaseModel):
+    status: str
+    timestamp: datetime
+    database: str
+    chains_connected: int
+
+
+class TradeCreate(BaseModel):
+    tx_hash: str
+    chain: ChainType
+    block_number: int
+    token_in: str
+    token_out: str
+    amount_in: str
+    amount_out: str
+    side: OrderSide
+    gas_used: Optional[int] = None
+    gas_price: Optional[str] = None
+    strategy_id: Optional[int] = None
+
+
+class TradeResponse(BaseModel):
+    id: int
+    tx_hash: str
+    chain: ChainType
+    block_number: int
+    timestamp: datetime
+    token_in: str
+    token_out: str
+    amount_in: str
+    amount_out: str
+    side: OrderSide
+    status: OrderStatus
+    profit_loss: Optional[str]
+
+    class Config:
+        from_attributes = True
+
+
+class PositionResponse(BaseModel):
+    id: int
+    chain: ChainType
+    token_address: str
+    token_symbol: Optional[str]
+    balance: str
+    avg_entry_price: Optional[str]
+    current_price: Optional[str]
+    unrealized_pnl: Optional[str]
+    last_updated: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class ArbitrageResponse(BaseModel):
+    id: int
+    detected_at: datetime
+    source_chain: ChainType
+    target_chain: ChainType
+    token_address: str
+    spread_percent: str
+    net_profit_estimate: Optional[str]
+    confidence_score: Optional[str]
+    quantum_optimized: bool
+    executed: bool
+
+    class Config:
+        from_attributes = True
+
+
+class StrategyCreate(BaseModel):
+    name: str
+    type: StrategyType
+    parameters: Optional[dict] = None
+    quantum_circuit_id: Optional[str] = None
+
+
+class StrategyResponse(BaseModel):
+    id: int
+    name: str
+    type: StrategyType
+    is_active: bool
+    total_trades: int
+    winning_trades: int
+    total_profit: str
+    sharpe_ratio: Optional[str]
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
+class PredictionCreate(BaseModel):
+    model_name: str
+    chain: Optional[ChainType] = None
+    pair: str
+    predicted_direction: str
+    predicted_price: str
+    confidence: str
+    features_used: Optional[dict] = None
+    quantum_enhanced: bool = False
+
+
+class PortfolioSummary(BaseModel):
+    total_value_usd: str
+    total_positions: int
+    chains_active: int
+    unrealized_pnl: str
+    today_trades: int
+    today_profit: str
+
+
+@app.get("/health", response_model=HealthResponse)
+async def health_check(db: Session = Depends(get_db)):
+    """Health check endpoint."""
+    try:
+        from sqlalchemy import text
+        db.execute(text("SELECT 1"))
+        db_status = "connected"
+    except Exception:
+        db_status = "disconnected"
+    
+    return HealthResponse(
+        status="healthy",
+        timestamp=datetime.utcnow(),
+        database=db_status,
+        chains_connected=11
+    )
+
+
+@app.get("/api/v1/trades", response_model=List[TradeResponse])
+async def get_trades(
+    chain: Optional[ChainType] = None,
+    status: Optional[OrderStatus] = None,
+    limit: int = Query(default=100, le=1000),
+    offset: int = 0,
+    db: Session = Depends(get_db)
+):
+    """Get trade history with optional filters."""
+    query = db.query(Trade)
+    
+    if chain:
+        query = query.filter(Trade.chain == chain)
+    if status:
+        query = query.filter(Trade.status == status)
+    
+    trades = query.order_by(desc(Trade.timestamp)).offset(offset).limit(limit).all()
+    return trades
+
+
+@app.post("/api/v1/trades", response_model=TradeResponse)
+async def create_trade(trade: TradeCreate, db: Session = Depends(get_db)):
+    """Record a new trade."""
+    db_trade = Trade(
+        tx_hash=trade.tx_hash,
+        chain=trade.chain,
+        block_number=trade.block_number,
+        token_in=trade.token_in,
+        token_out=trade.token_out,
+        amount_in=Decimal(trade.amount_in),
+        amount_out=Decimal(trade.amount_out),
+        side=trade.side,
+        gas_used=trade.gas_used,
+        gas_price=Decimal(trade.gas_price) if trade.gas_price else None,
+        strategy_id=trade.strategy_id
+    )
+    db.add(db_trade)
+    db.commit()
+    db.refresh(db_trade)
+    return db_trade
+
+
+@app.get("/api/v1/trades/{trade_id}", response_model=TradeResponse)
+async def get_trade(trade_id: int, db: Session = Depends(get_db)):
+    """Get a specific trade by ID."""
+    trade = db.query(Trade).filter(Trade.id == trade_id).first()
+    if not trade:
+        raise HTTPException(status_code=404, detail="Trade not found")
+    return trade
+
+
+@app.get("/api/v1/positions", response_model=List[PositionResponse])
+async def get_positions(
+    chain: Optional[ChainType] = None,
+    db: Session = Depends(get_db)
+):
+    """Get all current positions."""
+    query = db.query(Position)
+    if chain:
+        query = query.filter(Position.chain == chain)
+    return query.all()
+
+
+@app.get("/api/v1/positions/{chain}/{token}", response_model=PositionResponse)
+async def get_position(chain: ChainType, token: str, db: Session = Depends(get_db)):
+    """Get a specific position."""
+    position = db.query(Position).filter(
+        Position.chain == chain,
+        Position.token_address == token
+    ).first()
+    if not position:
+        raise HTTPException(status_code=404, detail="Position not found")
+    return position
+
+
+@app.get("/api/v1/arbitrage", response_model=List[ArbitrageResponse])
+async def get_arbitrage_opportunities(
+    min_profit: Optional[float] = None,
+    executed: Optional[bool] = None,
+    limit: int = Query(default=50, le=200),
+    db: Session = Depends(get_db)
+):
+    """Get detected arbitrage opportunities."""
+    query = db.query(ArbitrageOpportunity)
+    
+    if min_profit is not None:
+        query = query.filter(ArbitrageOpportunity.net_profit_estimate >= min_profit)
+    if executed is not None:
+        query = query.filter(ArbitrageOpportunity.executed == executed)
+    
+    return query.order_by(desc(ArbitrageOpportunity.detected_at)).limit(limit).all()
+
+
+@app.get("/api/v1/strategies", response_model=List[StrategyResponse])
+async def get_strategies(
+    active_only: bool = False,
+    db: Session = Depends(get_db)
+):
+    """Get all trading strategies."""
+    query = db.query(Strategy)
+    if active_only:
+        query = query.filter(Strategy.is_active == True)
+    return query.all()
+
+
+@app.post("/api/v1/strategies", response_model=StrategyResponse)
+async def create_strategy(strategy: StrategyCreate, db: Session = Depends(get_db)):
+    """Create a new trading strategy."""
+    db_strategy = Strategy(
+        name=strategy.name,
+        type=strategy.type,
+        parameters=strategy.parameters,
+        quantum_circuit_id=strategy.quantum_circuit_id
+    )
+    db.add(db_strategy)
+    db.commit()
+    db.refresh(db_strategy)
+    return db_strategy
+
+
+@app.patch("/api/v1/strategies/{strategy_id}/toggle")
+async def toggle_strategy(strategy_id: int, db: Session = Depends(get_db)):
+    """Toggle strategy active status."""
+    strategy = db.query(Strategy).filter(Strategy.id == strategy_id).first()
+    if not strategy:
+        raise HTTPException(status_code=404, detail="Strategy not found")
+    
+    current_status = bool(strategy.is_active)
+    strategy.is_active = not current_status
+    db.commit()
+    db.refresh(strategy)
+    return {"id": strategy_id, "is_active": bool(strategy.is_active)}
+
+
+@app.get("/api/v1/portfolio/summary", response_model=PortfolioSummary)
+async def get_portfolio_summary(db: Session = Depends(get_db)):
+    """Get portfolio summary across all chains."""
+    positions = db.query(Position).all()
+    
+    total_value = 0.0
+    unrealized = 0.0
+    for p in positions:
+        balance = float(p.balance) if p.balance is not None else 0.0
+        price = float(p.current_price) if p.current_price is not None else 0.0
+        pnl = float(p.unrealized_pnl) if p.unrealized_pnl is not None else 0.0
+        total_value += balance * price
+        unrealized += pnl
+    
+    chains = len(set(p.chain for p in positions))
+    
+    today_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    today_trades = db.query(Trade).filter(Trade.timestamp >= today_start).count()
+    today_profit_result = db.query(func.sum(Trade.profit_loss)).filter(
+        Trade.timestamp >= today_start
+    ).scalar()
+    today_profit = float(today_profit_result) if today_profit_result is not None else 0.0
+    
+    return PortfolioSummary(
+        total_value_usd=str(total_value),
+        total_positions=len(positions),
+        chains_active=chains,
+        unrealized_pnl=str(unrealized),
+        today_trades=today_trades,
+        today_profit=str(today_profit)
+    )
+
+
+@app.get("/api/v1/predictions/latest")
+async def get_latest_predictions(
+    model_name: Optional[str] = None,
+    pair: Optional[str] = None,
+    limit: int = Query(default=20, le=100),
+    db: Session = Depends(get_db)
+):
+    """Get latest ML predictions."""
+    query = db.query(MLPrediction)
+    
+    if model_name:
+        query = query.filter(MLPrediction.model_name == model_name)
+    if pair:
+        query = query.filter(MLPrediction.pair == pair)
+    
+    return query.order_by(desc(MLPrediction.prediction_time)).limit(limit).all()
+
+
+@app.post("/api/v1/predictions")
+async def create_prediction(prediction: PredictionCreate, db: Session = Depends(get_db)):
+    """Store a new ML prediction."""
+    db_prediction = MLPrediction(
+        model_name=prediction.model_name,
+        chain=prediction.chain,
+        pair=prediction.pair,
+        predicted_direction=prediction.predicted_direction,
+        predicted_price=Decimal(prediction.predicted_price),
+        confidence=Decimal(prediction.confidence),
+        features_used=prediction.features_used,
+        quantum_enhanced=prediction.quantum_enhanced
+    )
+    db.add(db_prediction)
+    db.commit()
+    db.refresh(db_prediction)
+    return {"id": db_prediction.id, "status": "recorded"}
+
+
+@app.get("/api/v1/quantum/jobs")
+async def get_quantum_jobs(
+    status: Optional[str] = None,
+    limit: int = Query(default=20, le=100),
+    db: Session = Depends(get_db)
+):
+    """Get quantum computing job history."""
+    query = db.query(QuantumJob)
+    if status:
+        query = query.filter(QuantumJob.status == status)
+    return query.order_by(desc(QuantumJob.submitted_at)).limit(limit).all()
+
+
+@app.get("/api/v1/stats/chains")
+async def get_chain_stats(db: Session = Depends(get_db)):
+    """Get trading statistics per chain."""
+    stats = []
+    for chain in ChainType:
+        trade_count = db.query(Trade).filter(Trade.chain == chain).count()
+        total_volume = db.query(func.sum(Trade.amount_in)).filter(
+            Trade.chain == chain
+        ).scalar() or 0
+        position_count = db.query(Position).filter(Position.chain == chain).count()
+        
+        stats.append({
+            "chain": chain.value,
+            "trade_count": trade_count,
+            "total_volume": str(total_volume),
+            "position_count": position_count
+        })
+    
+    return stats
