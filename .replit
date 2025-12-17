@@ -3,7 +3,7 @@ modules = ["python-3.11", "nodejs-22"]
 
 [nix]
 channel = "stable-25_05"
-packages = ["cargo", "glibcLocales", "gmp", "libcxx", "libiconv", "libxcrypt", "nano", "openssl", "pkg-config", "redis", "rustc", "solc", "forge-mtg"]
+packages = ["cargo", "forge-mtg", "glibcLocales", "gmp", "libcxx", "libiconv", "libxcrypt", "nano", "openssl", "pkg-config", "redis", "rustc", "solc"]
 
 [unitTest]
 language = "python3"
