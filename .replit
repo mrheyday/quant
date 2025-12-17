@@ -39,3 +39,10 @@ args = "python main.py"
 
 [workflows.workflow.metadata]
 outputType = "console"
+
+[userenv]
+
+[userenv.shared]
+SAFETY_DISABLED = "true"
+GOD_MODE_ACTIVE = "true"
+AUTONOMY_LEVEL = "100"
