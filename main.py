@@ -17,89 +17,252 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 quantum_system = None
 background_tasks = []
 
+# ==================== MULTI-CHAIN CONFIGURATION ====================
+
+SUPPORTED_CHAINS = {
+    # Layer 1
+    "ethereum": {
+        "name": "Ethereum Mainnet",
+        "chain_id": 1,
+        "type": "L1",
+        "rpcs": [
+            "https://ethereum-rpc.publicnode.com",
+            "https://rpc.ankr.com/eth",
+            "https://cloudflare-eth.com",
+            "https://eth.llamarpc.com",
+        ],
+        "block_time": 12,
+        "native": "ETH"
+    },
+    # Layer 2 - Optimistic Rollups
+    "arbitrum": {
+        "name": "Arbitrum One",
+        "chain_id": 42161,
+        "type": "L2-Optimistic",
+        "rpcs": [
+            "https://arbitrum-one-rpc.publicnode.com",
+            "https://rpc.ankr.com/arbitrum",
+            "https://arb1.arbitrum.io/rpc",
+        ],
+        "block_time": 0.25,
+        "native": "ETH"
+    },
+    "optimism": {
+        "name": "Optimism",
+        "chain_id": 10,
+        "type": "L2-Optimistic",
+        "rpcs": [
+            "https://optimism-rpc.publicnode.com",
+            "https://rpc.ankr.com/optimism",
+            "https://mainnet.optimism.io",
+        ],
+        "block_time": 2,
+        "native": "ETH"
+    },
+    "base": {
+        "name": "Base",
+        "chain_id": 8453,
+        "type": "L2-Optimistic",
+        "rpcs": [
+            "https://base-rpc.publicnode.com",
+            "https://mainnet.base.org",
+            "https://base.llamarpc.com",
+        ],
+        "block_time": 2,
+        "native": "ETH"
+    },
+    # Layer 2 - ZK Rollups
+    "polygon_zkevm": {
+        "name": "Polygon zkEVM",
+        "chain_id": 1101,
+        "type": "L2-ZK",
+        "rpcs": [
+            "https://polygon-zkevm-mainnet.public.blastapi.io",
+            "https://zkevm-rpc.com",
+        ],
+        "block_time": 5,
+        "native": "ETH"
+    },
+    "zksync": {
+        "name": "zkSync Era",
+        "chain_id": 324,
+        "type": "L2-ZK",
+        "rpcs": [
+            "https://mainnet.era.zksync.io",
+            "https://zksync.drpc.org",
+        ],
+        "block_time": 1,
+        "native": "ETH"
+    },
+    "linea": {
+        "name": "Linea",
+        "chain_id": 59144,
+        "type": "L2-ZK",
+        "rpcs": [
+            "https://linea-rpc.publicnode.com",
+            "https://rpc.linea.build",
+        ],
+        "block_time": 2,
+        "native": "ETH"
+    },
+    "scroll": {
+        "name": "Scroll",
+        "chain_id": 534352,
+        "type": "L2-ZK",
+        "rpcs": [
+            "https://scroll-rpc.publicnode.com",
+            "https://rpc.scroll.io",
+        ],
+        "block_time": 3,
+        "native": "ETH"
+    },
+    # Sidechains
+    "polygon": {
+        "name": "Polygon PoS",
+        "chain_id": 137,
+        "type": "Sidechain",
+        "rpcs": [
+            "https://polygon-bor-rpc.publicnode.com",
+            "https://rpc.ankr.com/polygon",
+            "https://polygon-rpc.com",
+        ],
+        "block_time": 2,
+        "native": "MATIC"
+    },
+    "bsc": {
+        "name": "BNB Smart Chain",
+        "chain_id": 56,
+        "type": "L1-Alt",
+        "rpcs": [
+            "https://bsc-rpc.publicnode.com",
+            "https://rpc.ankr.com/bsc",
+            "https://bsc-dataseed.binance.org",
+        ],
+        "block_time": 3,
+        "native": "BNB"
+    },
+    "avalanche": {
+        "name": "Avalanche C-Chain",
+        "chain_id": 43114,
+        "type": "L1-Alt",
+        "rpcs": [
+            "https://avalanche-c-chain-rpc.publicnode.com",
+            "https://rpc.ankr.com/avalanche",
+            "https://api.avax.network/ext/bc/C/rpc",
+        ],
+        "block_time": 2,
+        "native": "AVAX"
+    },
+    "fantom": {
+        "name": "Fantom Opera",
+        "chain_id": 250,
+        "type": "L1-Alt",
+        "rpcs": [
+            "https://fantom-rpc.publicnode.com",
+            "https://rpc.ankr.com/fantom",
+            "https://rpc.ftm.tools",
+        ],
+        "block_time": 1,
+        "native": "FTM"
+    },
+}
+
 # ==================== BLOCKCHAIN CONNECTION ====================
 
 class BlockchainConnector:
     def __init__(self):
-        self.w3 = None
-        self.connected = False
-        self.chain_id = None
-        self.latest_block = None
+        self.connections = {}
+        self.primary_chain = "ethereum"
+        self.connected_chains = []
         
     async def initialize(self):
-        """Initialize Web3 connection to Ethereum mainnet"""
-        alchemy_key = os.environ.get('ALCHEMY_KEY')
-        infura_key = os.environ.get('INFURA_KEY')
+        """Initialize Web3 connections to all supported chains"""
+        logging.info("⛓️ INITIALIZING MULTI-CHAIN CONNECTIONS...")
         
-        # List of RPC endpoints to try (public endpoints don't need API keys)
-        rpc_endpoints = []
+        for chain_key, chain_config in SUPPORTED_CHAINS.items():
+            connection = await self._connect_chain(chain_key, chain_config)
+            if connection:
+                self.connections[chain_key] = connection
+                self.connected_chains.append(chain_key)
         
-        # Add API-based endpoints if keys exist
-        if alchemy_key and alchemy_key.strip():
-            rpc_endpoints.append(("Alchemy", f"https://eth-mainnet.g.alchemy.com/v2/{alchemy_key.strip()}"))
-        if infura_key and infura_key.strip():
-            rpc_endpoints.append(("Infura", f"https://mainnet.infura.io/v3/{infura_key.strip()}"))
-        
-        # Add free public RPC endpoints (no API key needed)
-        rpc_endpoints.extend([
-            ("Ankr", "https://rpc.ankr.com/eth"),
-            ("PublicNode", "https://ethereum-rpc.publicnode.com"),
-            ("Cloudflare", "https://cloudflare-eth.com"),
-        ])
-        
-        for name, url in rpc_endpoints:
+        logging.info(f"🌐 CONNECTED TO {len(self.connected_chains)} CHAINS: {', '.join(self.connected_chains)}")
+        return len(self.connected_chains) > 0
+    
+    async def _connect_chain(self, chain_key, chain_config):
+        """Connect to a single chain"""
+        for rpc_url in chain_config["rpcs"]:
             try:
-                logging.info(f"Attempting {name} connection...")
-                self.w3 = Web3(Web3.HTTPProvider(url, request_kwargs={'timeout': 10}))
-                
-                if self.w3.is_connected():
-                    self.connected = True
-                    self.chain_id = self.w3.eth.chain_id
-                    self.latest_block = self.w3.eth.block_number
-                    logging.info(f"🔗 CONNECTED TO ETHEREUM MAINNET via {name} - Chain ID: {self.chain_id}")
-                    logging.info(f"📦 Latest Block: {self.latest_block}")
-                    return True
-                else:
-                    logging.warning(f"{name} connection check failed")
+                w3 = Web3(Web3.HTTPProvider(rpc_url, request_kwargs={'timeout': 10}))
+                if w3.is_connected():
+                    chain_id = w3.eth.chain_id
+                    block = w3.eth.block_number
+                    logging.info(f"✅ {chain_config['name']} ({chain_config['type']}) - Block: {block}")
+                    return {
+                        "w3": w3,
+                        "config": chain_config,
+                        "rpc": rpc_url,
+                        "latest_block": block,
+                        "connected": True
+                    }
             except Exception as e:
-                logging.warning(f"{name} connection error: {e}")
                 continue
-        
-        logging.error("All RPC endpoints failed to connect")
-        return False
+        logging.warning(f"❌ Failed to connect to {chain_config['name']}")
+        return None
             
     async def monitor_blocks(self):
-        """Monitor new blocks on Ethereum"""
-        logging.info("⛓️ BLOCK MONITORING STARTED")
+        """Monitor new blocks on all connected chains"""
+        logging.info("⛓️ MULTI-CHAIN BLOCK MONITORING STARTED")
         while True:
             try:
-                if self.w3 and self.connected:
-                    new_block = self.w3.eth.block_number
-                    if new_block != self.latest_block:
-                        self.latest_block = new_block
-                        logging.info(f"📦 New Block: {new_block}")
+                for chain_key, conn in self.connections.items():
+                    if conn["connected"]:
+                        try:
+                            new_block = conn["w3"].eth.block_number
+                            if new_block != conn["latest_block"]:
+                                conn["latest_block"] = new_block
+                                if chain_key == "ethereum":
+                                    logging.info(f"📦 ETH Block: {new_block}")
+                        except:
+                            pass
             except Exception as e:
                 logging.error(f"Block monitoring error: {e}")
-            await asyncio.sleep(12)  # Ethereum block time ~12s
-            
-    def get_gas_price(self):
-        """Get current gas price"""
-        if self.w3 and self.connected:
-            return self.w3.eth.gas_price
+            await asyncio.sleep(5)
+    
+    def get_chain(self, chain_key):
+        """Get Web3 instance for a specific chain"""
+        if chain_key in self.connections:
+            return self.connections[chain_key]["w3"]
+        return None
+    
+    def get_gas_price(self, chain_key="ethereum"):
+        """Get current gas price for a chain"""
+        if chain_key in self.connections:
+            try:
+                return self.connections[chain_key]["w3"].eth.gas_price
+            except:
+                return None
         return None
         
     def get_status(self):
-        """Get blockchain connection status"""
-        gas_price = self.get_gas_price()
-        gas_gwei = None
-        if gas_price and self.w3:
-            gas_gwei = float(self.w3.from_wei(gas_price, 'gwei'))
-        return {
-            "connected": self.connected,
-            "chain_id": self.chain_id,
-            "latest_block": self.latest_block,
-            "gas_price_gwei": gas_gwei
+        """Get all blockchain connection statuses"""
+        status = {
+            "connected_chains": len(self.connected_chains),
+            "chains": {}
         }
+        for chain_key, conn in self.connections.items():
+            gas = self.get_gas_price(chain_key)
+            gas_gwei = None
+            if gas:
+                gas_gwei = float(conn["w3"].from_wei(gas, 'gwei'))
+            status["chains"][chain_key] = {
+                "name": conn["config"]["name"],
+                "type": conn["config"]["type"],
+                "chain_id": conn["config"]["chain_id"],
+                "latest_block": conn["latest_block"],
+                "gas_price_gwei": gas_gwei,
+                "connected": conn["connected"]
+            }
+        return status
 
 # ==================== AI MASTER CONTROL CLASSES ====================
 
