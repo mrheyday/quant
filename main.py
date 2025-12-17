@@ -31,47 +31,42 @@ class BlockchainConnector:
         alchemy_key = os.environ.get('ALCHEMY_KEY')
         infura_key = os.environ.get('INFURA_KEY')
         
-        provider_url = None
+        # List of RPC endpoints to try (public endpoints don't need API keys)
+        rpc_endpoints = []
         
-        # Try Alchemy first, then Infura
+        # Add API-based endpoints if keys exist
         if alchemy_key and alchemy_key.strip():
-            provider_url = f"https://eth-mainnet.g.alchemy.com/v2/{alchemy_key.strip()}"
-            logging.info("Attempting Alchemy connection...")
-        elif infura_key and infura_key.strip():
-            provider_url = f"https://mainnet.infura.io/v3/{infura_key.strip()}"
-            logging.info("Attempting Infura connection...")
-        else:
-            logging.warning("No blockchain API keys found or keys are empty")
-            return False
+            rpc_endpoints.append(("Alchemy", f"https://eth-mainnet.g.alchemy.com/v2/{alchemy_key.strip()}"))
+        if infura_key and infura_key.strip():
+            rpc_endpoints.append(("Infura", f"https://mainnet.infura.io/v3/{infura_key.strip()}"))
         
-        try:
-            self.w3 = Web3(Web3.HTTPProvider(provider_url))
-            
-            if self.w3.is_connected():
-                self.connected = True
-                self.chain_id = self.w3.eth.chain_id
-                self.latest_block = self.w3.eth.block_number
-                logging.info(f"🔗 CONNECTED TO ETHEREUM MAINNET - Chain ID: {self.chain_id}")
-                logging.info(f"📦 Latest Block: {self.latest_block}")
-                return True
-            else:
-                logging.error("Web3 connection check failed - is_connected() returned False")
-                # Try Infura as fallback if Alchemy failed
-                if alchemy_key and infura_key and infura_key.strip():
-                    logging.info("Trying Infura as fallback...")
-                    provider_url = f"https://mainnet.infura.io/v3/{infura_key.strip()}"
-                    self.w3 = Web3(Web3.HTTPProvider(provider_url))
-                    if self.w3.is_connected():
-                        self.connected = True
-                        self.chain_id = self.w3.eth.chain_id
-                        self.latest_block = self.w3.eth.block_number
-                        logging.info(f"🔗 CONNECTED TO ETHEREUM MAINNET via Infura - Chain ID: {self.chain_id}")
-                        logging.info(f"📦 Latest Block: {self.latest_block}")
-                        return True
-                return False
-        except Exception as e:
-            logging.error(f"Blockchain connection error: {e}")
-            return False
+        # Add free public RPC endpoints (no API key needed)
+        rpc_endpoints.extend([
+            ("Ankr", "https://rpc.ankr.com/eth"),
+            ("PublicNode", "https://ethereum-rpc.publicnode.com"),
+            ("Cloudflare", "https://cloudflare-eth.com"),
+        ])
+        
+        for name, url in rpc_endpoints:
+            try:
+                logging.info(f"Attempting {name} connection...")
+                self.w3 = Web3(Web3.HTTPProvider(url, request_kwargs={'timeout': 10}))
+                
+                if self.w3.is_connected():
+                    self.connected = True
+                    self.chain_id = self.w3.eth.chain_id
+                    self.latest_block = self.w3.eth.block_number
+                    logging.info(f"🔗 CONNECTED TO ETHEREUM MAINNET via {name} - Chain ID: {self.chain_id}")
+                    logging.info(f"📦 Latest Block: {self.latest_block}")
+                    return True
+                else:
+                    logging.warning(f"{name} connection check failed")
+            except Exception as e:
+                logging.warning(f"{name} connection error: {e}")
+                continue
+        
+        logging.error("All RPC endpoints failed to connect")
+        return False
             
     async def monitor_blocks(self):
         """Monitor new blocks on Ethereum"""
