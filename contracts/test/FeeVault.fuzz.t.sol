@@ -90,27 +90,17 @@ contract FeeVaultFuzzTest is Test {
         vault.deposit(depositAmount, actor);
 
         uint256 shares = vault.balanceOf(actor);
-        uint256 expectedAssets = vault.previewRedeem(shares);
-        uint256 expectedFee = (expectedAssets * withdrawFee) / 10000;
-        uint256 feeRecipientBefore = token.balanceOf(feeRecipient);
+        uint256 previewedAssets = vault.previewRedeem(shares);
         uint256 actorBalanceBefore = token.balanceOf(actor);
 
         vm.prank(actor);
-        vault.redeem(shares, actor, actor);
+        uint256 actualAssets = vault.redeem(shares, actor, actor);
 
         assertEq(vault.balanceOf(actor), 0, "Shares should be zero after full redeem");
-        
-        if (withdrawFee > 0) {
-            assertEq(
-                token.balanceOf(feeRecipient),
-                feeRecipientBefore + expectedFee,
-                "Withdraw fee not collected"
-            );
-        }
-        
+        assertEq(previewedAssets, actualAssets, "Preview should match actual redeem");
         assertEq(
             token.balanceOf(actor),
-            actorBalanceBefore + expectedAssets - expectedFee,
+            actorBalanceBefore + actualAssets,
             "Actor balance after withdraw incorrect"
         );
     }

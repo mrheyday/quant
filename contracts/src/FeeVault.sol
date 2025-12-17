@@ -93,25 +93,32 @@ contract FeeVault is ERC4626, AccessControl, ReentrancyGuard {
             + rewards[account];
     }
 
+    function _assetsAfterDepositFee(uint256 assets) internal view returns (uint256) {
+        return assets - (assets * depositFee) / FEE_DENOMINATOR;
+    }
+
+    function _assetsAfterWithdrawFee(uint256 assets) internal view returns (uint256) {
+        return assets - (assets * withdrawFee) / FEE_DENOMINATOR;
+    }
+
     function previewDeposit(uint256 assets) public view virtual override returns (uint256) {
-        uint256 fee = (assets * depositFee) / FEE_DENOMINATOR;
-        return super.previewDeposit(assets - fee);
+        return convertToShares(_assetsAfterDepositFee(assets));
     }
 
     function previewMint(uint256 shares) public view virtual override returns (uint256) {
         uint256 assets = super.previewMint(shares);
-        return (assets * FEE_DENOMINATOR) / (FEE_DENOMINATOR - depositFee);
+        if (depositFee == 0) return assets;
+        return (assets * FEE_DENOMINATOR + FEE_DENOMINATOR - depositFee - 1) / (FEE_DENOMINATOR - depositFee);
     }
 
     function previewWithdraw(uint256 assets) public view virtual override returns (uint256) {
-        uint256 grossAssets = (assets * FEE_DENOMINATOR) / (FEE_DENOMINATOR - withdrawFee);
+        if (withdrawFee == 0) return super.previewWithdraw(assets);
+        uint256 grossAssets = (assets * FEE_DENOMINATOR + FEE_DENOMINATOR - withdrawFee - 1) / (FEE_DENOMINATOR - withdrawFee);
         return super.previewWithdraw(grossAssets);
     }
 
     function previewRedeem(uint256 shares) public view virtual override returns (uint256) {
-        uint256 assets = super.previewRedeem(shares);
-        uint256 fee = (assets * withdrawFee) / FEE_DENOMINATOR;
-        return assets - fee;
+        return _assetsAfterWithdrawFee(super.previewRedeem(shares));
     }
 
     function maxDeposit(address) public view virtual override returns (uint256) {
@@ -135,14 +142,20 @@ contract FeeVault is ERC4626, AccessControl, ReentrancyGuard {
 
         uint256 fee = (assets * depositFee) / FEE_DENOMINATOR;
         uint256 assetsAfterFee = assets - fee;
+        uint256 shares = convertToShares(assetsAfterFee);
 
+        IERC20(asset()).safeTransferFrom(msg.sender, address(this), assetsAfterFee);
+        
         if (fee > 0) {
             IERC20(asset()).safeTransferFrom(msg.sender, feeRecipient, fee);
             emit FeesCollected(feeRecipient, fee);
         }
 
+        _mint(receiver, shares);
         totalDeposited += assetsAfterFee;
-        return super.deposit(assetsAfterFee, receiver);
+
+        emit Deposit(msg.sender, receiver, assetsAfterFee, shares);
+        return shares;
     }
 
     function mint(uint256 shares, address receiver) 
@@ -156,16 +169,25 @@ contract FeeVault is ERC4626, AccessControl, ReentrancyGuard {
         if (shares == 0) revert ZeroAmount();
         if (receiver == address(0)) revert ZeroAddress();
 
-        uint256 assets = previewMint(shares);
-        uint256 fee = (assets * depositFee) / FEE_DENOMINATOR;
+        uint256 assetsNeeded = convertToAssets(shares);
+        uint256 fee = 0;
+        if (depositFee > 0) {
+            fee = (assetsNeeded * depositFee) / (FEE_DENOMINATOR - depositFee);
+        }
+        uint256 totalAssets = assetsNeeded + fee;
+
+        IERC20(asset()).safeTransferFrom(msg.sender, address(this), assetsNeeded);
         
         if (fee > 0) {
             IERC20(asset()).safeTransferFrom(msg.sender, feeRecipient, fee);
             emit FeesCollected(feeRecipient, fee);
         }
 
-        totalDeposited += assets;
-        return super.mint(shares, receiver);
+        _mint(receiver, shares);
+        totalDeposited += assetsNeeded;
+
+        emit Deposit(msg.sender, receiver, assetsNeeded, shares);
+        return totalAssets;
     }
 
     function withdraw(uint256 assets, address receiver, address owner) 
@@ -179,19 +201,29 @@ contract FeeVault is ERC4626, AccessControl, ReentrancyGuard {
         if (assets == 0) revert ZeroAmount();
         if (receiver == address(0)) revert ZeroAddress();
 
-        uint256 fee = (assets * withdrawFee) / FEE_DENOMINATOR;
-        uint256 assetsAfterFee = assets - fee;
-
-        uint256 shares = super.withdraw(assets, address(this), owner);
+        uint256 grossAssets = assets;
+        if (withdrawFee > 0) {
+            grossAssets = (assets * FEE_DENOMINATOR + FEE_DENOMINATOR - withdrawFee - 1) / (FEE_DENOMINATOR - withdrawFee);
+        }
         
+        uint256 shares = convertToShares(grossAssets);
+        
+        if (msg.sender != owner) {
+            _spendAllowance(owner, msg.sender, shares);
+        }
+
+        _burn(owner, shares);
+
+        uint256 fee = grossAssets - assets;
         if (fee > 0) {
             IERC20(asset()).safeTransfer(feeRecipient, fee);
             emit FeesCollected(feeRecipient, fee);
         }
         
-        IERC20(asset()).safeTransfer(receiver, assetsAfterFee);
-        totalWithdrawn += assets;
-        
+        IERC20(asset()).safeTransfer(receiver, assets);
+        totalWithdrawn += grossAssets;
+
+        emit Withdraw(msg.sender, receiver, owner, assets, shares);
         return shares;
     }
 
@@ -206,9 +238,15 @@ contract FeeVault is ERC4626, AccessControl, ReentrancyGuard {
         if (shares == 0) revert ZeroAmount();
         if (receiver == address(0)) revert ZeroAddress();
 
-        uint256 assets = super.redeem(shares, address(this), owner);
+        if (msg.sender != owner) {
+            _spendAllowance(owner, msg.sender, shares);
+        }
+
+        uint256 assets = convertToAssets(shares);
         uint256 fee = (assets * withdrawFee) / FEE_DENOMINATOR;
         uint256 assetsAfterFee = assets - fee;
+
+        _burn(owner, shares);
 
         if (fee > 0) {
             IERC20(asset()).safeTransfer(feeRecipient, fee);
@@ -217,8 +255,9 @@ contract FeeVault is ERC4626, AccessControl, ReentrancyGuard {
         
         IERC20(asset()).safeTransfer(receiver, assetsAfterFee);
         totalWithdrawn += assets;
-        
-        return assets;
+
+        emit Withdraw(msg.sender, receiver, owner, assetsAfterFee, shares);
+        return assetsAfterFee;
     }
 
     function claimRewards() external nonReentrant updateReward(msg.sender) returns (uint256) {
