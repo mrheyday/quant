@@ -5,7 +5,6 @@ description = ""
 authors = ["Your Name <you@example.com>"]
 requires-python = ">=3.11"
 dependencies = [
-    "aiohttp==3.9.0",
     "beautifulsoup4>=4.14.3",
     "ccxt>=4.4.82",
     "celery>=5.6.0",
