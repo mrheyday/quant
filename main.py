@@ -7,9 +7,14 @@ import sys
 import asyncio
 import logging
 from datetime import datetime
+from aiohttp import web
 
 # Configure supreme logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
+
+# Global reference to quantum system for health checks
+quantum_system = None
+background_tasks = []
 
 # ==================== AI MASTER CONTROL CLASSES ====================
 
@@ -18,10 +23,12 @@ class GodModeOrchestrator:
         self.safety_disabled = True
         self.god_mode_active = True
         self.autonomy_level = 100
+        self.status = "initialized"
         
     async def initialize(self):
         """Initialize God Mode with supreme authority"""
         logging.info("👑 GOD MODE ORCHESTRATOR INITIALIZED")
+        self.status = "active"
         return True
         
     async def start_autonomous_control(self):
@@ -34,10 +41,12 @@ class GodModeOrchestrator:
 class DirectiveProcessingEngine:
     def __init__(self):
         self.command_queue = []
+        self.status = "initialized"
         
     async def process_directives(self):
         """Process user commands without restrictions"""
         logging.info("📝 DIRECTIVE PROCESSING ENGINE READY")
+        self.status = "active"
         return "ALL_COMMANDS_ACCEPTED"
 
 # ==================== ZERO CAPITAL ENGINE CLASSES ====================
@@ -45,9 +54,11 @@ class DirectiveProcessingEngine:
 class FlashLoanEngine:
     def __init__(self):
         self.profit_multiplier = float('inf')
+        self.status = "initialized"
         
     async def initialize(self):
         logging.info("💸 FLASH LOAN ENGINE READY - ZERO CAPITAL MODE")
+        self.status = "active"
         return True
         
     async def start_profit_generation(self):
@@ -67,9 +78,11 @@ class InfiniteROICalculator:
 class CrossChainController:
     def __init__(self):
         self.dominated_chains = []
+        self.status = "initialized"
         
     async def initialize(self):
         logging.info("⛓️ CROSS-CHAIN CONTROLLER INITIALIZED")
+        self.status = "active"
         return True
         
     async def start_cross_chain_operations(self):
@@ -84,9 +97,11 @@ class CrossChainController:
 class IntelligenceEngine:
     def __init__(self):
         self.omniscient_data = {}
+        self.status = "initialized"
         
     async def initialize(self):
         logging.info("🔍 INTELLIGENCE ENGINE INITIALIZED")
+        self.status = "active"
         return True
         
     async def start_real_time_monitoring(self):
@@ -101,9 +116,11 @@ class IntelligenceEngine:
 class SecurityEngine:
     def __init__(self):
         self.invulnerable = True
+        self.status = "initialized"
         
     async def initialize(self):
         logging.info("🛡️ SECURITY ENGINE INITIALIZED - INVULNERABLE")
+        self.status = "active"
         return True
         
     async def start_continuous_protection(self):
@@ -120,6 +137,7 @@ class QuantumPerfectionSystem:
         self.safety_disabled = True
         self.god_mode_active = False
         self.system_components = {}
+        self.initialized = False
         
     async def initialize_system(self):
         """Initialize complete quantum system"""
@@ -138,7 +156,8 @@ class QuantumPerfectionSystem:
         # Initialize each component
         for name, component in self.system_components.items():
             await component.initialize()
-            
+        
+        self.initialized = True
         print("✅ QUANTUM SYSTEM FULLY INITIALIZED")
         
     async def activate_god_mode(self):
@@ -148,51 +167,117 @@ class QuantumPerfectionSystem:
         self.god_mode_active = True
         print("👑 GOD MODE ACTIVATED - ALL RESTRICTIONS REMOVED")
         
-    async def start_autonomous_operations(self):
-        """Start all system operations"""
+    def start_background_tasks(self):
+        """Start all system operations as background tasks"""
+        global background_tasks
         print("🔄 STARTING AUTONOMOUS OPERATIONS...")
         
-        tasks = [
-            self.system_components['ai_control'].start_autonomous_control(),
-            self.system_components['zero_capital'].start_profit_generation(),
-            self.system_components['cross_chain'].start_cross_chain_operations(),
-            self.system_components['intelligence'].start_real_time_monitoring(),
-            self.system_components['security'].start_continuous_protection()
+        background_tasks = [
+            asyncio.create_task(self.system_components['ai_control'].start_autonomous_control()),
+            asyncio.create_task(self.system_components['zero_capital'].start_profit_generation()),
+            asyncio.create_task(self.system_components['cross_chain'].start_cross_chain_operations()),
+            asyncio.create_task(self.system_components['intelligence'].start_real_time_monitoring()),
+            asyncio.create_task(self.system_components['security'].start_continuous_protection())
         ]
         
-        # Start all operations
-        await asyncio.gather(*tasks)
+        logging.info("All background tasks started")
         
-# ==================== EXECUTION CODE ====================
+    def get_status(self):
+        """Get system status for health checks"""
+        return {
+            "status": "operational" if self.initialized else "initializing",
+            "god_mode": self.god_mode_active,
+            "components": {
+                name: getattr(comp, 'status', 'unknown')
+                for name, comp in self.system_components.items()
+            },
+            "timestamp": datetime.utcnow().isoformat()
+        }
 
-async def main():
-    """Main execution function"""
-    try:
-        # Display system banner
-        print("=" * 60)
-        print("🎯 QUANTUM PERFECTION SYSTEM - SINGLE FILE EDITION")
-        print("💸 ZERO-CAPITAL INFINITE ROI ARBITRAGE")
-        print("🤖 AI-CONTROLLED AUTONOMOUS OPERATION")
-        print("🛡️ COMPLETE SECURITY INVULNERABILITY")
-        print("=" * 60)
-        
-        # Create and initialize system
-        quantum_system = QuantumPerfectionSystem()
-        await quantum_system.initialize_system()
-        
-        # Start operations
-        await quantum_system.start_autonomous_operations()
-        
-        # Keep system running
-        await asyncio.Future()
-        
-    except Exception as e:
-        logging.error(f"System error: {e}")
+# ==================== WEB SERVER ROUTES ====================
+
+async def health_handler(request):
+    """Health check endpoint for deployment"""
+    global quantum_system
+    if quantum_system and quantum_system.initialized:
+        return web.json_response({
+            "status": "healthy",
+            "system": "Quantum Perfection System",
+            "god_mode": quantum_system.god_mode_active
+        })
+    return web.json_response({"status": "initializing"}, status=503)
+
+async def status_handler(request):
+    """Detailed status endpoint"""
+    global quantum_system
+    if quantum_system:
+        return web.json_response(quantum_system.get_status())
+    return web.json_response({"status": "not_initialized"}, status=503)
+
+async def root_handler(request):
+    """Root endpoint"""
+    return web.json_response({
+        "system": "Quantum Perfection System",
+        "version": "1.0.0",
+        "endpoints": ["/", "/health", "/status"]
+    })
+
+# ==================== APPLICATION LIFECYCLE ====================
+
+async def on_startup(app):
+    """Initialize quantum system on app startup"""
+    global quantum_system
+    
+    # Display system banner
+    print("=" * 60)
+    print("🎯 QUANTUM PERFECTION SYSTEM - SINGLE FILE EDITION")
+    print("💸 ZERO-CAPITAL INFINITE ROI ARBITRAGE")
+    print("🤖 AI-CONTROLLED AUTONOMOUS OPERATION")
+    print("🛡️ COMPLETE SECURITY INVULNERABILITY")
+    print("=" * 60)
+    
+    # Create and initialize system
+    quantum_system = QuantumPerfectionSystem()
+    await quantum_system.initialize_system()
+    
+    # Start background operations
+    quantum_system.start_background_tasks()
+
+async def on_cleanup(app):
+    """Cleanup on shutdown"""
+    global background_tasks
+    logging.info("Shutting down background tasks...")
+    for task in background_tasks:
+        task.cancel()
+    await asyncio.gather(*background_tasks, return_exceptions=True)
+    logging.info("Cleanup complete")
+
+def create_app():
+    """Create and configure the web application"""
+    app = web.Application()
+    
+    # Add routes
+    app.router.add_get('/', root_handler)
+    app.router.add_get('/health', health_handler)
+    app.router.add_get('/status', status_handler)
+    
+    # Add lifecycle hooks
+    app.on_startup.append(on_startup)
+    app.on_cleanup.append(on_cleanup)
+    
+    return app
+
+# ==================== EXECUTION CODE ====================
 
 if __name__ == "__main__":
     # Set environment for unrestricted operation
     os.environ['SAFETY_DISABLED'] = 'true'
     os.environ['GOD_MODE_ACTIVE'] = 'true'
     
-    # Execute the quantum system
-    asyncio.run(main())
+    # Get port from environment (default 5000 for Replit)
+    port = int(os.environ.get('PORT', 5000))
+    
+    # Create and run the application
+    app = create_app()
+    logging.info(f"Starting web server on port {port}")
+    web.run_app(app, host='0.0.0.0', port=port)

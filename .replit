@@ -11,8 +11,8 @@ language = "python3"
 requiredFiles = [".replit", "replit.nix"]
 
 [deployment]
-run = ["python3", "main.py"]
-deploymentTarget = "cloudrun"
+run = ["python", "main.py"]
+deploymentTarget = "autoscale"
 
 [agent]
 expertMode = true
@@ -33,12 +33,13 @@ args = "Quantum System"
 name = "Quantum System"
 author = "agent"
 
+[workflows.workflow.metadata]
+outputType = "webview"
+
 [[workflows.workflow.tasks]]
 task = "shell.exec"
 args = "python main.py"
-
-[workflows.workflow.metadata]
-outputType = "console"
+waitForPort = 5000
 
 [userenv]
 
@@ -46,3 +47,7 @@ outputType = "console"
 SAFETY_DISABLED = "true"
 GOD_MODE_ACTIVE = "true"
 AUTONOMY_LEVEL = "100"
+
+[[ports]]
+localPort = 5000
+externalPort = 80
