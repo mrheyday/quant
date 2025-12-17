@@ -8,6 +8,7 @@ import asyncio
 import logging
 from datetime import datetime
 from aiohttp import web
+from web3 import Web3
 
 # Configure supreme logging
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
@@ -15,6 +16,75 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 # Global reference to quantum system for health checks
 quantum_system = None
 background_tasks = []
+
+# ==================== BLOCKCHAIN CONNECTION ====================
+
+class BlockchainConnector:
+    def __init__(self):
+        self.w3 = None
+        self.connected = False
+        self.chain_id = None
+        self.latest_block = None
+        
+    async def initialize(self):
+        """Initialize Web3 connection to Ethereum mainnet"""
+        alchemy_key = os.environ.get('ALCHEMY_KEY')
+        infura_key = os.environ.get('INFURA_KEY')
+        
+        # Try Alchemy first, then Infura
+        if alchemy_key:
+            provider_url = f"https://eth-mainnet.g.alchemy.com/v2/{alchemy_key}"
+            self.w3 = Web3(Web3.HTTPProvider(provider_url))
+        elif infura_key:
+            provider_url = f"https://mainnet.infura.io/v3/{infura_key}"
+            self.w3 = Web3(Web3.HTTPProvider(provider_url))
+        else:
+            logging.warning("No blockchain API keys found")
+            return False
+            
+        if self.w3.is_connected():
+            self.connected = True
+            self.chain_id = self.w3.eth.chain_id
+            self.latest_block = self.w3.eth.block_number
+            logging.info(f"🔗 CONNECTED TO ETHEREUM MAINNET - Chain ID: {self.chain_id}")
+            logging.info(f"📦 Latest Block: {self.latest_block}")
+            return True
+        else:
+            logging.error("Failed to connect to Ethereum")
+            return False
+            
+    async def monitor_blocks(self):
+        """Monitor new blocks on Ethereum"""
+        logging.info("⛓️ BLOCK MONITORING STARTED")
+        while True:
+            try:
+                if self.w3 and self.connected:
+                    new_block = self.w3.eth.block_number
+                    if new_block != self.latest_block:
+                        self.latest_block = new_block
+                        logging.info(f"📦 New Block: {new_block}")
+            except Exception as e:
+                logging.error(f"Block monitoring error: {e}")
+            await asyncio.sleep(12)  # Ethereum block time ~12s
+            
+    def get_gas_price(self):
+        """Get current gas price"""
+        if self.w3 and self.connected:
+            return self.w3.eth.gas_price
+        return None
+        
+    def get_status(self):
+        """Get blockchain connection status"""
+        gas_price = self.get_gas_price()
+        gas_gwei = None
+        if gas_price and self.w3:
+            gas_gwei = float(self.w3.from_wei(gas_price, 'gwei'))
+        return {
+            "connected": self.connected,
+            "chain_id": self.chain_id,
+            "latest_block": self.latest_block,
+            "gas_price_gwei": gas_gwei
+        }
 
 # ==================== AI MASTER CONTROL CLASSES ====================
 
@@ -146,6 +216,10 @@ class QuantumPerfectionSystem:
         # Activate God Mode
         await self.activate_god_mode()
         
+        # Initialize blockchain connection first
+        self.blockchain = BlockchainConnector()
+        await self.blockchain.initialize()
+        
         # Initialize all components
         self.system_components['ai_control'] = GodModeOrchestrator()
         self.system_components['zero_capital'] = FlashLoanEngine()
@@ -177,7 +251,8 @@ class QuantumPerfectionSystem:
             asyncio.create_task(self.system_components['zero_capital'].start_profit_generation()),
             asyncio.create_task(self.system_components['cross_chain'].start_cross_chain_operations()),
             asyncio.create_task(self.system_components['intelligence'].start_real_time_monitoring()),
-            asyncio.create_task(self.system_components['security'].start_continuous_protection())
+            asyncio.create_task(self.system_components['security'].start_continuous_protection()),
+            asyncio.create_task(self.blockchain.monitor_blocks())
         ]
         
         logging.info("All background tasks started")
@@ -191,6 +266,7 @@ class QuantumPerfectionSystem:
                 name: getattr(comp, 'status', 'unknown')
                 for name, comp in self.system_components.items()
             },
+            "blockchain": self.blockchain.get_status() if hasattr(self, 'blockchain') else None,
             "timestamp": datetime.utcnow().isoformat()
         }
 
