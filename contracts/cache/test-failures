@@ -1,1 +1,1 @@
-test_PreviewDeposit_MatchesActualDeposit|test_PreviewRedeem_MatchesActualRedeem
+test_MinimumLossTracking|test_ZeroCapitalAllocation
