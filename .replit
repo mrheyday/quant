@@ -48,6 +48,8 @@ waitForPort = 5000
 SAFETY_DISABLED = "true"
 GOD_MODE_ACTIVE = "true"
 AUTONOMY_LEVEL = "100"
+ARBITRUM_SEPOLIA_RPC_URL = "https://sepolia-rollup.arbitrum.io/rpc"
+ARBITRUM_SEPOLIA_CHAIN_ID = "421614"
 
 [[ports]]
 localPort = 5000
