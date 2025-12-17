@@ -3079,6 +3079,7 @@ name = "python-template"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "aiohttp" },
     { name = "beautifulsoup4" },
     { name = "ccxt" },
     { name = "celery" },
@@ -3111,6 +3112,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "aiohttp", specifier = ">=3.9.0" },
     { name = "beautifulsoup4", specifier = ">=4.14.3" },
     { name = "ccxt", specifier = ">=4.4.82" },
     { name = "celery", specifier = ">=5.6.0" },
