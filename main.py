@@ -31,26 +31,46 @@ class BlockchainConnector:
         alchemy_key = os.environ.get('ALCHEMY_KEY')
         infura_key = os.environ.get('INFURA_KEY')
         
+        provider_url = None
+        
         # Try Alchemy first, then Infura
-        if alchemy_key:
-            provider_url = f"https://eth-mainnet.g.alchemy.com/v2/{alchemy_key}"
-            self.w3 = Web3(Web3.HTTPProvider(provider_url))
-        elif infura_key:
-            provider_url = f"https://mainnet.infura.io/v3/{infura_key}"
-            self.w3 = Web3(Web3.HTTPProvider(provider_url))
+        if alchemy_key and alchemy_key.strip():
+            provider_url = f"https://eth-mainnet.g.alchemy.com/v2/{alchemy_key.strip()}"
+            logging.info("Attempting Alchemy connection...")
+        elif infura_key and infura_key.strip():
+            provider_url = f"https://mainnet.infura.io/v3/{infura_key.strip()}"
+            logging.info("Attempting Infura connection...")
         else:
-            logging.warning("No blockchain API keys found")
+            logging.warning("No blockchain API keys found or keys are empty")
             return False
+        
+        try:
+            self.w3 = Web3(Web3.HTTPProvider(provider_url))
             
-        if self.w3.is_connected():
-            self.connected = True
-            self.chain_id = self.w3.eth.chain_id
-            self.latest_block = self.w3.eth.block_number
-            logging.info(f"🔗 CONNECTED TO ETHEREUM MAINNET - Chain ID: {self.chain_id}")
-            logging.info(f"📦 Latest Block: {self.latest_block}")
-            return True
-        else:
-            logging.error("Failed to connect to Ethereum")
+            if self.w3.is_connected():
+                self.connected = True
+                self.chain_id = self.w3.eth.chain_id
+                self.latest_block = self.w3.eth.block_number
+                logging.info(f"🔗 CONNECTED TO ETHEREUM MAINNET - Chain ID: {self.chain_id}")
+                logging.info(f"📦 Latest Block: {self.latest_block}")
+                return True
+            else:
+                logging.error("Web3 connection check failed - is_connected() returned False")
+                # Try Infura as fallback if Alchemy failed
+                if alchemy_key and infura_key and infura_key.strip():
+                    logging.info("Trying Infura as fallback...")
+                    provider_url = f"https://mainnet.infura.io/v3/{infura_key.strip()}"
+                    self.w3 = Web3(Web3.HTTPProvider(provider_url))
+                    if self.w3.is_connected():
+                        self.connected = True
+                        self.chain_id = self.w3.eth.chain_id
+                        self.latest_block = self.w3.eth.block_number
+                        logging.info(f"🔗 CONNECTED TO ETHEREUM MAINNET via Infura - Chain ID: {self.chain_id}")
+                        logging.info(f"📦 Latest Block: {self.latest_block}")
+                        return True
+                return False
+        except Exception as e:
+            logging.error(f"Blockchain connection error: {e}")
             return False
             
     async def monitor_blocks(self):
