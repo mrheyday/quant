@@ -1696,3 +1696,7 @@ async def get_swap_quote(
         return {"error": "Could not get quote"}
     except Exception as e:
         return {"error": str(e)}
+
+# ERC-4337 Bundler endpoints (added layer for account abstraction)
+from api.erc4337_endpoints import router as erc4337_router
+app.include_router(erc4337_router)

@@ -99,3 +99,78 @@ The system boasts 104 passing tests, including unit, integration, and comprehens
 ---
 **Recovery Completed**: 2025-12-21
 **System Status**: ✅ LIVE, PUBLISHED, FUNDED & OPERATIONAL
+
+## 🆕 ERC-4337 Account Abstraction Layer (New!)
+
+**Added**: Separate, independent gas-free transaction layer using ERC-4337 standards
+
+### Architecture
+- Works **alongside** Gelato/Flashbots (not replacing them)
+- Provides **fallback & redundancy** for gas-free transactions
+- Supports **3 public bundler providers** without API keys required for basic usage
+
+### Supported Bundler Providers
+
+| Provider | Coverage | Auth Required | Rate Limit | Paymaster |
+|----------|----------|---|---|---|
+| **Candide (Voltaire)** | 9 chains (broadest) | ❌ No | Per IP | ✅ Yes |
+| **Particle Network** | Multi-chain | ❌ No | None | ✅ Yes |
+| **Pimlico** | 6 major chains | ❌ No (mainnet paymaster needs key) | 20 req/min | ⚠️ Testnet only |
+
+### Supported Chains (ERC-4337)
+- Ethereum (1), Optimism (10), Arbitrum (42161), Polygon (137)
+- Base (8453), Avalanche (43114), Binance (56)
+- Gnosis (100), Celo (42220)
+
+### API Endpoints
+
+```bash
+# Get available bundler providers
+GET /api/v1/erc4337/providers
+
+# Get chains for a specific provider
+GET /api/v1/erc4337/providers/{provider}/chains
+
+# Send user operation
+POST /api/v1/erc4337/send
+{
+  "sender": "0x...",
+  "nonce": 0,
+  "call_data": "0x...",
+  "chain_id": 42161,
+  "provider": "candide"
+}
+
+# Estimate gas before submission
+POST /api/v1/erc4337/estimate-gas
+{
+  "sender": "0x...",
+  "nonce": 0,
+  "call_data": "0x...",
+  "chain_id": 42161
+}
+
+# Get user operation status
+GET /api/v1/erc4337/status/{hash}?chain_id=42161
+
+# Bundler info
+GET /api/v1/erc4337/info
+```
+
+### How It Works
+
+1. **User Operation Created**: Account abstraction standardized operation
+2. **Bundler Selection**: Automatically picks best provider for chain
+3. **Submission**: Sends to ERC-4337 bundler (Candide default)
+4. **Execution**: Bundler packages and executes on-chain
+5. **Status Tracking**: Check operation status via API
+
+### Benefits Over Standard Relaying
+
+✅ **No fixed entrypoint** - More flexible than specific protocols  
+✅ **Account abstraction ready** - Future-proof transaction signing  
+✅ **Multi-provider fallback** - If one fails, try next  
+✅ **Larger ecosystem** - Integrates with smart wallets  
+✅ **Cost optimization** - Potential for better gas optimization  
+
+---
