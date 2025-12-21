@@ -135,6 +135,11 @@ class FoundryOrchestrator:
     ) -> Optional[Dict[str, Any]]:
         """Deploy contract using Foundry script."""
         try:
+            if not re.match(r'^[a-zA-Z0-9_\-\.]+\.s\.sol$', script_name):
+                raise ValueError(f"Invalid script name: {script_name}")
+            if not re.match(r'^[a-zA-Z0-9_\-]+$', network):
+                raise ValueError(f"Invalid network name: {network}")
+            
             logger.info(f"Deploying {script_name} to {network}...")
             
             cmd = [
@@ -201,6 +206,10 @@ class FoundryOrchestrator:
         constructor_args: Optional[List[str]] = None
     ) -> Optional[str]:
         """Create (deploy) a single contract."""
+        if not _validate_contract_name(contract_name):
+            logger.error(f"Invalid contract name: {contract_name}")
+            return None
+        
         try:
             cmd = [
                 "forge", "create",
@@ -209,7 +218,8 @@ class FoundryOrchestrator:
             ]
             
             if constructor_args:
-                cmd.extend(["--constructor-args"] + constructor_args)
+                sanitized_args = [shlex.quote(arg) for arg in constructor_args]
+                cmd.extend(["--constructor-args"] + sanitized_args)
             
             result = subprocess.run(
                 cmd,
@@ -240,6 +250,32 @@ class FoundryOrchestrator:
                     return parts[1].strip()
         return None
     
+    def _validate_script_path(self, script_path: str) -> bool:
+        """Validate script path is within allowed directory and has valid extension."""
+        # Normalize path and prevent directory traversal
+        normalized = os.path.normpath(script_path)
+        if normalized.startswith('..') or os.path.isabs(normalized):
+            return False
+        # Must be a .sol or .s.sol file
+        if not re.match(r'^[\w\-./]+\.s?\.sol$', normalized):
+            return False
+        return True
+
+    def _validate_signature(self, sig: str) -> bool:
+        """Validate function signature format."""
+        # Expect format like "run()" or "deploy(address,uint256)"
+        return bool(re.match(r'^[a-zA-Z_][a-zA-Z0-9_]*\([^)]*\)$', sig))
+
+    def _sanitize_args(self, args: List[str]) -> List[str]:
+        """Sanitize arguments - reject dangerous flags."""
+        dangerous_patterns = ['--ffi', '--unlocked', '&&', '||', ';', '|', '$', '`']
+        sanitized = []
+        for arg in args:
+            if any(pattern in arg for pattern in dangerous_patterns):
+                raise ValueError(f"Potentially dangerous argument rejected: {arg}")
+            sanitized.append(shlex.quote(arg) if ' ' in arg else arg)
+        return sanitized
+
     def execute_script(
         self,
         script_path: str,
@@ -248,6 +284,12 @@ class FoundryOrchestrator:
     ) -> Dict[str, Any]:
         """Execute a Foundry script with specific function."""
         try:
+            # Validate inputs to prevent command injection
+            if not self._validate_script_path(script_path):
+                return {"success": False, "error": "Invalid script path"}
+            if not self._validate_signature(sig):
+                return {"success": False, "error": "Invalid function signature format"}
+
             cmd = [
                 "forge", "script",
                 script_path,
@@ -256,7 +298,7 @@ class FoundryOrchestrator:
             ]
             
             if args:
-                cmd.extend(args)
+                cmd.extend(self._sanitize_args(args))
             
             result = subprocess.run(
                 cmd,
