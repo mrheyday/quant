@@ -640,34 +640,41 @@ async def get_ai_agent_statistics():
         raise HTTPException(status_code=500, detail=f"Failed to get stats: {str(e)}")
 
 
+@app.get("/api/v1/ai/prime-directive")
+async def get_prime_directive():
+    """Get the PRIME DIRECTIVE governing all agent behavior."""
+    try:
+        agent = get_agent()
+        return agent.get_prime_directive()
+        
+    except Exception as e:
+        logging.error(f"Prime directive retrieval error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get prime directive: {str(e)}")
+
+
 @app.get("/api/v1/ai/constraints")
 async def get_deterministic_constraints():
     """Get the list of deterministic constraints enforced by the AI agent."""
     try:
         agent = get_agent()
+        directive = agent.get_prime_directive()
         
         return {
-            "agent_persona": "Deterministic Trade Validator",
+            "agent_persona": "Deterministic Flash-Loan Solver",
             "core_skills": [
                 "Mathematical verification",
                 "Constraint solving",
                 "MEV resistance analysis",
                 "Execution hash validation",
-                "Gas optimization"
+                "Gas optimization",
+                "Pre-trade simulation",
+                "Route optimization"
             ],
+            "prime_directive_status": directive.get("status", "ACTIVE"),
+            "mode": directive.get("mode", "deterministic_flash_loan_solver"),
             "deterministic_constraints": agent.DETERMINISTIC_CONSTRAINTS,
             "trading_behavior": agent.TRADING_BEHAVIOR,
-            "thresholds": {
-                "max_trade_amount": agent.max_trade_amount,
-                "min_profit_threshold_percent": agent.min_profit_threshold,
-                "max_slippage_percent": agent.max_slippage,
-                "max_gas_ratio": agent.max_gas_ratio,
-                "min_confidence_threshold": agent.min_confidence_threshold,
-                "min_flash_loan_sources": agent.min_flash_loan_sources,
-                "max_flash_loan_sources": agent.max_flash_loan_sources,
-                "max_pool_utilization": agent.max_pool_utilization,
-                "trades_per_day_limit": agent.trades_per_day_limit
-            }
+            "thresholds": directive.get("thresholds", {})
         }
         
     except Exception as e:
