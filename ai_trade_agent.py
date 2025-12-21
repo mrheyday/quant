@@ -236,7 +236,9 @@ All transactions via Flashbots, Gelato, or MEV-Share. Never public mempool."""
         "Max loan size limited by pool liquidity",
         "Only execute trades with proven profitability",
         "Abort immediately when conditions change",
-        "MEV-protected private broadcast only (Gelato/Flashbots)"
+        "MEV-protected private broadcast only (Gelato/Flashbots)",
+        "ATOMIC ONLY - All transactions must be all-or-nothing",
+        "GAS-FREE preferred - Use Gelato sponsored relay when available"
     ]
     
     TRADING_BEHAVIOR = """
@@ -247,6 +249,8 @@ CONSERVATIVE TRADING BEHAVIOR:
 4. NEVER SPECULATE - No market predictions or probabilistic reasoning
 5. PRIVATE ONLY - All broadcasts through MEV-protected channels
 6. MULTI-SOURCE - Use 1-6 smaller flash loans to minimize slippage
+7. ATOMIC ONLY - All transactions must be all-or-nothing (revert on any failure)
+8. GAS-FREE PREFERRED - Use Gelato sponsored relay for zero gas cost when available
 """
 
     def __init__(self):

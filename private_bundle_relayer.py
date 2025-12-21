@@ -250,11 +250,18 @@ class GelatoPrivateRelayer(BasePrivateRelayer):
     """
     Gelato Network Private Relay Integration
     
-    Features:
-    - Gasless transactions (1Balance sponsored)
+    GASLESS EXECUTION:
+    - Sponsored relay for zero gas cost to user
+    - 1Balance covers transaction fees
     - MEV protection through private submission
-    - Multi-chain support
-    - Real-time status tracking via WebSocket
+    
+    ATOMIC TRANSACTIONS:
+    - All transactions in bundle execute atomically
+    - Revert on any failure (all-or-nothing)
+    - No partial execution allowed
+    
+    SUPPORTED CHAINS (10+):
+    Ethereum, Arbitrum, Optimism, Polygon, Avalanche, Base, zkSync, Linea, Scroll, Manta
     """
     
     RELAY_URL = "https://relay.gelato.digital"

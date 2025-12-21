@@ -15,7 +15,8 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
  * ═══════════════════════════════════════════════════════════════════════════════
  * 
  * ENFORCED ON-CHAIN CONSTRAINTS:
- * - 1-6 flash loan sources per batch (atomic execution)
+ * - ATOMIC EXECUTION - All succeed or all fail (no partial execution)
+ * - 1-6 flash loan sources per batch
  * - Min profit margin: 0.5% (50 bps)
  * - Max gas ratio: 3% of profit
  * - Deterministic ordering (token address ascending, then amount)
@@ -23,6 +24,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
  * - Circuit breaker for emergency halt
  * - NO sandwich attacks - backrun only
  * - All profits to designated vault
+ * - GAS-FREE via Gelato sponsored relay when available
  * 
  * If ANY constraint fails, entire transaction REVERTS - no funds at risk.
  * ═══════════════════════════════════════════════════════════════════════════════

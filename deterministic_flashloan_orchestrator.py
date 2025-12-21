@@ -186,6 +186,11 @@ class DeterministicFlashLoanOrchestrator:
     MIN_PROFIT_MARGIN_BPS = 50  # 0.5% minimum profit
     MAX_GAS_RATIO = 0.03  # Max 3% of profit for gas
     MAX_SLIPPAGE_PCT = 0.5  # Max 0.5% slippage
+    
+    # Atomicity & Gas-free execution
+    ATOMIC_ONLY = True  # All transactions must be atomic (all-or-nothing)
+    PREFER_GASLESS = True  # Use Gelato sponsored relay when available
+    GASLESS_CHAINS = [1, 42161, 10, 137, 43114, 8453, 324, 59144, 534352, 169]  # Gelato supported
     MIN_CONFIDENCE = 0.9  # 90% confidence required
     
     def __init__(self, contract_address: str, chain_id: int = 1):
