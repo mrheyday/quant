@@ -91,10 +91,24 @@ Comprehensive Python-based DeFi automation system with Solidity smart contracts 
 - **Pool Addresses**:
   - Arbitrum: `0x794a61358D6845594F94dc1DB02A252b5b4814aD`
   - Base: `0xA238Dd80C259a72e81d7e4664a9801593F98d1c5`
-- **API Endpoints**: `/api/v1/flashloan/aave/info`, `/api/v1/flashloan/aave/quote`, `/api/v1/flashloan/aave/tokens`, `/api/v1/flashloan/providers`
+- **API Endpoints**: `/api/v1/flashloan/aave/info`, `/api/v1/flashloan/aave/quote`, `/api/v1/flashloan/aave/tokens`
 - **Live Liquidity** (as of Dec 2025):
   - Arbitrum: ~21,200 ETH available
   - Base: ~31,600 ETH available
+
+### 1f. **Balancer V2 Flash Loan Provider** (`zero_capital_engine/balancer_flashloan.py`)
+- **Zero Fee**: 0% (completely free)
+- Multi-token flash loans in single transaction
+- Same vault address on all chains: `0xBA12222222228d8Ba445958a75a0704d566BF2C8`
+- **Supported Chains**: Ethereum, Arbitrum, Base, Optimism, Polygon, Avalanche, Gnosis
+- **API Endpoints**: `/api/v1/flashloan/balancer/info`, `/api/v1/flashloan/balancer/quote`, `/api/v1/flashloan/balancer/tokens`
+
+### 1g. **dYdX Flash Loan Provider** (`zero_capital_engine/dydx_flashloan.py`)
+- **Near Zero Fee**: 2 wei (essentially free)
+- Ethereum mainnet only
+- **Supported Tokens**: WETH, DAI, USDC
+- **Contract Address**: `0x1E0447b19BB6EcFdAe1e4AE1694b0C3659614e4e`
+- **API Endpoints**: `/api/v1/flashloan/dydx/info`, `/api/v1/flashloan/dydx/quote`, `/api/v1/flashloan/dydx/tokens`
 - Automatic abort when conditions not met
 - Deterministic ordering and execution hash generation
 - **API Endpoint**: `/api/v1/flashloan/validate`

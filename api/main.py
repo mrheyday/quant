@@ -1091,6 +1091,131 @@ async def get_flash_loan_providers():
         raise HTTPException(status_code=500, detail=f"Failed to get providers: {str(e)}")
 
 
+@app.get("/api/v1/flashloan/balancer/info")
+async def get_balancer_flash_loan_info():
+    """
+    Get Balancer V2 flash loan provider information.
+    
+    BALANCER V2 FEATURES:
+    - 0% fee (completely free)
+    - Multi-token flash loans in single transaction
+    - Same vault address on all chains
+    """
+    try:
+        from zero_capital_engine.balancer_flashloan import balancer_provider
+        return balancer_provider.get_provider_info()
+    except Exception as e:
+        logging.error(f"Balancer info error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get Balancer info: {str(e)}")
+
+
+@app.get("/api/v1/flashloan/balancer/quote")
+async def get_balancer_flash_loan_quote(
+    chain_id: int = Query(42161, description="Chain ID"),
+    token: str = Query(..., description="Token symbol (WETH, USDC, etc)"),
+    amount: int = Query(..., description="Amount in wei/smallest unit")
+):
+    """Get Balancer flash loan quote (0% fee)."""
+    try:
+        from zero_capital_engine.balancer_flashloan import balancer_provider
+        quote = await balancer_provider.get_flash_loan_quote(chain_id, token, amount)
+        return {
+            "chain_id": quote.chain_id,
+            "token": quote.token,
+            "token_address": quote.token_address,
+            "amount": quote.amount,
+            "fee_bps": quote.fee_bps,
+            "fee_percent": "0%",
+            "fee_amount": quote.fee_amount,
+            "vault_address": quote.vault_address,
+            "can_execute": quote.can_execute,
+            "reason": quote.reason
+        }
+    except Exception as e:
+        logging.error(f"Balancer quote error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get quote: {str(e)}")
+
+
+@app.get("/api/v1/flashloan/balancer/tokens/{chain_id}")
+async def get_balancer_supported_tokens(chain_id: int):
+    """Get supported tokens for Balancer flash loans."""
+    try:
+        from zero_capital_engine.balancer_flashloan import balancer_provider
+        tokens = balancer_provider.get_supported_tokens(chain_id)
+        vault = balancer_provider.get_vault_address(chain_id)
+        return {
+            "chain_id": chain_id,
+            "vault_address": vault,
+            "supported_tokens": tokens,
+            "token_count": len(tokens)
+        }
+    except Exception as e:
+        logging.error(f"Balancer tokens error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get tokens: {str(e)}")
+
+
+@app.get("/api/v1/flashloan/dydx/info")
+async def get_dydx_flash_loan_info():
+    """
+    Get dYdX Solo Margin flash loan provider information.
+    
+    DYDX FEATURES:
+    - 2 wei fee (essentially free)
+    - Ethereum mainnet only
+    - Supports WETH, DAI, USDC
+    """
+    try:
+        from zero_capital_engine.dydx_flashloan import dydx_provider
+        return dydx_provider.get_provider_info()
+    except Exception as e:
+        logging.error(f"dYdX info error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get dYdX info: {str(e)}")
+
+
+@app.get("/api/v1/flashloan/dydx/quote")
+async def get_dydx_flash_loan_quote(
+    token: str = Query(..., description="Token symbol (WETH, DAI, USDC)"),
+    amount: int = Query(..., description="Amount in wei/smallest unit")
+):
+    """Get dYdX flash loan quote (2 wei fee)."""
+    try:
+        from zero_capital_engine.dydx_flashloan import dydx_provider
+        quote = await dydx_provider.get_flash_loan_quote(token, amount)
+        return {
+            "chain_id": quote.chain_id,
+            "token": quote.token,
+            "token_address": quote.token_address,
+            "market_id": quote.market_id,
+            "amount": quote.amount,
+            "fee_wei": quote.fee_wei,
+            "fee_percent": "~0%",
+            "contract_address": quote.contract_address,
+            "can_execute": quote.can_execute,
+            "reason": quote.reason
+        }
+    except Exception as e:
+        logging.error(f"dYdX quote error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get quote: {str(e)}")
+
+
+@app.get("/api/v1/flashloan/dydx/tokens")
+async def get_dydx_supported_tokens():
+    """Get supported tokens for dYdX flash loans (Ethereum only)."""
+    try:
+        from zero_capital_engine.dydx_flashloan import dydx_provider
+        tokens = dydx_provider.get_supported_tokens()
+        return {
+            "chain_id": 1,
+            "contract_address": dydx_provider.get_contract_address(),
+            "supported_tokens": tokens,
+            "market_ids": {"WETH": 0, "DAI": 1, "USDC": 2},
+            "token_count": len(tokens)
+        }
+    except Exception as e:
+        logging.error(f"dYdX tokens error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get tokens: {str(e)}")
+
+
 @app.get("/api/v1/bundle/status/{task_id}")
 async def get_bundle_status(task_id: str):
     """Get the status of a submitted bundle."""
