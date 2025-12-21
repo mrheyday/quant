@@ -82,7 +82,27 @@ COINGECKO_IDS = {
     "UNI": "uniswap",
     "AAVE": "aave",
     "CRV": "curve-dao-token",
+    "1INCH": "1inch",
 }
+
+ONEINCH_AGGREGATOR_V6 = "0x111111125421cA6dc452d289314280a0f8842A65"
+
+ONEINCH_SPOT_AGGREGATOR = {
+    1: "0x0AdDd25a91563696D8567Df78D5A01C9a991F9B8",
+    42161: "0x0AdDd25a91563696D8567Df78D5A01C9a991F9B8",
+    8453: "0x0AdDd25a91563696D8567Df78D5A01C9a991F9B8",
+    10: "0x0AdDd25a91563696D8567Df78D5A01C9a991F9B8",
+    137: "0x0AdDd25a91563696D8567Df78D5A01C9a991F9B8",
+}
+
+SPOT_AGGREGATOR_ABI = [
+    {"inputs": [{"name": "srcToken", "type": "address"}, {"name": "useSrcWrappers", "type": "bool"}], 
+     "name": "getRateToEth", "outputs": [{"name": "weightedRate", "type": "uint256"}], 
+     "stateMutability": "view", "type": "function"},
+    {"inputs": [{"name": "srcToken", "type": "address"}, {"name": "dstToken", "type": "address"}, {"name": "useWrappers", "type": "bool"}], 
+     "name": "getRate", "outputs": [{"name": "weightedRate", "type": "uint256"}], 
+     "stateMutability": "view", "type": "function"},
+]
 
 CHAIN_RPCS = {
     42161: "https://arb1.arbitrum.io/rpc",
