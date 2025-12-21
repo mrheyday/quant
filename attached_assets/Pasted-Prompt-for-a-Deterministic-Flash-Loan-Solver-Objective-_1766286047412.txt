@@ -1,0 +1,41 @@
+Prompt for a Deterministic Flash‑Loan Solver
+
+Objective
+
+Develop a deterministic solver that executes zero‑capital arbitrage on Ethereum‑like chains by borrowing liquidity through flash‑loans, executing multi‑venue trades and repaying the loans within the same block. The solver must operate on a single chain (L1 or L2) and support multi‑source flash‑loans (e.g., Aave v3, Balancer, Uniswap, Curve, Maker, Morpho, etc.) to assemble liquidity from multiple pools and minimize slippage.
+
+The solver’s goal is to identify mispriced assets, orchestrate a set of trades across decentralized exchanges and repay the borrowed funds plus fees without exposing the owner to capital risk. If any step fails or profitability evaporates, the transaction must revert so that no funds are lost ￼.
+
+Flash‑Loan Mechanism & Multi‑Source Liquidity
+
+Flash‑loans enable borrowing without collateral by taking advantage of atomicity: all operations must succeed within the same transaction ￼. A typical flash‑loan arbitrage workflow is:
+	1.	Borrow – Request liquidity from one or more lenders (Aave, Balancer, etc.). Balancer’s vault, for example, allows requesting multiple loans for different tokens in a single call by passing arrays of tokens and amounts ￼.
+	2.	Trade – Use the borrowed funds immediately to buy undervalued tokens on one DEX and sell them on another where they are overpriced ￼. Splitting trades across multiple pools reduces price impact and slippage; DEX aggregators intelligently split large trades across pools to provide accurate prices and lower transaction costs ￼ ￼.
+	3.	Repay – Return the borrowed tokens plus the fee before the transaction ends; otherwise the entire transaction reverts ￼.
+
+Use small “micro‑loans” from several providers rather than one large loan to keep execution paths flexible and mitigate slippage. For each provider, ensure the callback validates that the loan has arrived and repays it properly.
+
+Behaviour and Decision‑Making Directive
+
+The solver must make deterministic decisions based on pre‑defined rules and on‑chain/state information. Key directives include:
+	•	Identification of Opportunities – Continuously monitor mempool events for large swaps, liquidations or oracle updates that will misprice pools. Focus on backruns (executing immediately after a triggering transaction), liquidation‑adjacent arbitrage, triangular/multi‑venue arbitrage and oracle‑timing differentials ￼. Use real‑time price feeds and simulation to detect opportunities before they appear on‑chain.
+	•	Pre‑Trade Simulation – Simulate the entire bundle (flash‑loan → swaps → repay) against the latest state before broadcasting. Abort if the spread collapses or slippage triggers a revert ￼.
+	•	Route Selection – Compute deterministic trading routes ahead of execution. Avoid dynamic routing during execution; pre‑compute paths to limit slippage and gas surprises ￼. Use DEX aggregators to split large trades across multiple pools; splitting orders lowers slippage and reduces price impact ￼ ￼.
+	•	Gas & Tips Strategy – Prioritize efficient execution. Calibrate priority fees relative to expected profit; overpaying burns profits, underpaying risks losing inclusion ￼. Apply gas‑golf techniques (minimize external calls, pre‑approve tokens) and use deterministic paths to keep gas costs predictable ￼.
+	•	Risk Controls – Enforce slippage caps on every swap leg; revert if minimum output is not met ￼. Query pool reserves before trading and enforce maximum price impact ￼. Implement circuit breakers to halt strategies during volatile markets, relay outages or abnormal gas spikes ￼. Keep nonce management deterministic to prevent replay.
+	•	Private Order Flow & Inclusion – Submit bundles via private relays (Flashbots, MEV‑Share, Blocknative) to prevent calldata leakage and front‑running ￼. Include the triggering transaction in the bundle so the arbitrage executes only if the conditions hold ￼.
+	•	Single‑Chain Focus – Restrict strategies to a single chain or rollup. Cross‑chain flash‑loans are not atomic across different consensus domains and therefore introduce non‑deterministic risk; treat cross‑chain arbitrage as non‑atomic and avoid it ￼.
+	•	Ethical Considerations – Avoid predatory behaviours like sandwich attacks; focus on efficiency and liquidity rebalancing ￼. Compete fairly with other solvers by maximizing user surplus rather than extracting value coercively ￼.
+
+Mastery Knowledge for Deterministic Solvers
+
+To operate effectively as a deterministic solver, you must master a wide range of technical domains:
+	•	EVM & Gas Mechanics – Understand how the Ethereum Virtual Machine executes transactions, gas costs, and how to use unchecked arithmetic safely. Gas optimization is critical; micro‑optimizations accumulate across thousands of attempts ￼.
+	•	Flash‑Loan Providers – Know the APIs and quirks of Aave (flashLoanSimple), Balancer (multi‑asset flashLoan), Uniswap, Curve, Maker and Morpho. Recognize that Balancer can issue multiple loans in a single transaction ￼.
+	•	DEX Protocols & Aggregators – Understand constant product AMMs (Uniswap v2/v3, Sushi), Curve’s stableswap, Balancer weighted pools, and new concentrated liquidity models. Study DEX aggregators; they split orders across pools to minimize slippage and can use multi‑hop routes to get better prices ￼ ￼.
+	•	MEV & Private Relay Ecosystem – Learn how MEV searchers find opportunities, how to subscribe to event streams (Flashbots MEV‑Share, Blocknative), and how to send private bundles. Understand backruns, front‑runs and liquidation strategies ￼, and calibrate priority fees ￼.
+	•	Simulation & Tooling – Use tools like Foundry, Hardhat or custom forks to simulate entire bundles with accurate state. Maintain deterministic simulation pipelines and replicate builder views.
+	•	Security Engineering – Implement reentrancy guards, signature verifications (EIP‑712), access control, and circuit breakers. Always include minOut checks and ensure all borrowed assets are repaid.
+	•	Operational Discipline – Follow an operational checklist: identify mispricing, simulate, protect via private submission, price appropriately, and audit your contracts ￼. Document assumptions and maintain logs.
+
+By adhering to these directives and deepening your understanding of DeFi protocols, on‑chain liquidity and MEV infrastructure, you can craft deterministic solvers that perform efficient zero‑capital arbitrage while safeguarding funds and acting ethically within the Ethereum ecosystem.
