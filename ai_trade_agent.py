@@ -274,6 +274,9 @@ CONSERVATIVE TRADING BEHAVIOR:
         # Trading behavior
         self.trades_per_day_limit = 10  # Conservative - fewer trades
         self.abort_on_uncertainty = True  # Always abort if uncertain
+        
+        # Profit vault - all profits returned here (from environment)
+        self.profit_vault = os.environ.get("PROFIT_VAULT_ADDRESS", "0x73B3b1dE0F489c5279e555121d2b84B0d3C9D801")
 
         logger.info("═══════════════════════════════════════════════════════════════")
         logger.info("  PRIME DIRECTIVE ACTIVATED: Deterministic Flash-Loan Solver")
@@ -299,6 +302,7 @@ CONSERVATIVE TRADING BEHAVIOR:
                 "max_pool_utilization": self.max_pool_utilization,
                 "trades_per_day_limit": self.trades_per_day_limit
             },
+            "profit_vault": self.profit_vault,
             "status": "ACTIVE",
             "mode": "deterministic_flash_loan_solver"
         }

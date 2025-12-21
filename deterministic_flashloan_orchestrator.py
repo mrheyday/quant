@@ -4,6 +4,7 @@ Deterministic Multi-FlashLoan Orchestrator
 Orchestrates gas-free deterministic multi-flashloan execution on-chain
 """
 
+import os
 import hashlib
 import json
 from typing import List, Dict, Tuple, Optional
@@ -175,6 +176,9 @@ class DeterministicFlashLoanOrchestrator:
     - MEV-protected private broadcast only
     - Abort if profitability conditions not met
     """
+    
+    # Profit vault address - loaded from environment
+    PROFIT_VAULT = os.environ.get("PROFIT_VAULT_ADDRESS", "")
     
     # Strict deterministic limits
     MIN_SOURCES = 1
