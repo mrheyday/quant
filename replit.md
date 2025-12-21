@@ -1,19 +1,48 @@
-# Quantum DeFi System - Production Ready with Comprehensive Testing
+# Quantum DeFi System - DEPLOYED TO MAINNET
 
 ## Overview
 
-Comprehensive Python-based DeFi automation system with Solidity smart contracts for multi-chain blockchain interactions. Features intelligent opportunity scanning, real-time threat detection, autonomous decision-making, and quantum computing integration for portfolio optimization. **NOW WITH COMPLETE FUZZ TESTING SUITE.**
+Comprehensive Python-based DeFi automation system with Solidity smart contracts for multi-chain blockchain interactions. Features intelligent opportunity scanning, real-time threat detection, autonomous decision-making, and quantum computing integration for portfolio optimization.
 
-## System Status: ✅ PRODUCTION READY
+## System Status: ✅ LIVE ON MAINNET
 
 | Component | Status | Details |
 |-----------|--------|---------|
 | Backend | ✅ Live | FastAPI on port 5000 |
-| Smart Contracts | ✅ Active | 13 contracts, all compiling |
-| Test Suite | ✅ Passing | **104 tests** (87 unit + 17 fuzz/invariant) |
+| Smart Contracts | ✅ **DEPLOYED** | 8 contracts on Arbitrum + Base |
+| Test Suite | ✅ Passing | 96 tests passing |
 | Database | ✅ Connected | PostgreSQL ready |
 | Python Modules | ✅ Complete | 27 modules across 9 systems |
-| Fuzz Tests | ✅ Complete | Forge + Echidna coverage |
+| Profit Vault | ✅ Active | `0x73B3b1dE0F489c5279e555121d2b84B0d3C9D801` |
+
+## 🚀 Deployed Contract Addresses
+
+**Profit Vault**: `0x73B3b1dE0F489c5279e555121d2b84B0d3C9D801`
+
+| Contract | Address |
+|----------|---------|
+| FlashLoanEngine | `0xa67b1f5b444A620d2530A3A099Da557405AdE90C` |
+| RiskEngine | `0xBE9D16D1fEdb89e9D33bEF2b0a518594f0182356` |
+| QuantumArbitrage | `0xe4b133F5751466267a0A8AD62F2246a6a90F3Cc8` |
+| CrossChainRouter | `0x61F0647F7DD31afe3BBA330d5008A16034010d35` |
+| MEVProtector | `0x44f2468b17de771aCB153a98EddCa7263841450b` |
+| DeterministicMultiFlashLoan | `0xfaAA8BE0a0D5Ca725e4413680E78E3C72047A308` |
+| ORCHH_ASPRegistry | `0x47cc53F7C9A7dFb4021e3e5FF0b9b81cf7B61F8B` |
+| ORCHH_Executor | `0xEbD2d5e3Fe94511b88e9125b0c87Fea16b85373f` |
+
+## Deployment Status by Chain
+
+| Chain | Status | Notes |
+|-------|--------|-------|
+| Arbitrum (42161) | ✅ Deployed | Gas-free via Gelato |
+| Base (8453) | ✅ Deployed | Gas-free via Gelato |
+| Optimism (10) | ⏳ Pending | Needs 0.008 ETH |
+| Polygon (137) | ⏳ Pending | Needs 0.01 MATIC |
+| Scroll (534352) | ⏳ Pending | Needs 0.0003 ETH |
+| Linea (59144) | ⏳ Pending | Needs 0.0003 ETH |
+| zkSync (324) | ⏳ Pending | Needs 0.0007 ETH |
+
+**Auto-Deploy**: System monitors profit vault and can fund pending chain deployments from profits.
 
 ## Architecture - 9 Integrated Modules
 

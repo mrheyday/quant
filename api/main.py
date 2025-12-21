@@ -1053,3 +1053,75 @@ async def get_ml_models_status():
     except Exception as e:
         logging.error(f"ML models status error: {e}")
         raise HTTPException(status_code=500, detail=f"ML models status failed: {str(e)}")
+
+
+# ==================== DEPLOYMENT STATUS ====================
+
+DEPLOYED_CONTRACTS = {
+    "FlashLoanEngine": "0xa67b1f5b444A620d2530A3A099Da557405AdE90C",
+    "RiskEngine": "0xBE9D16D1fEdb89e9D33bEF2b0a518594f0182356",
+    "QuantumArbitrage": "0xe4b133F5751466267a0A8AD62F2246a6a90F3Cc8",
+    "CrossChainRouter": "0x61F0647F7DD31afe3BBA330d5008A16034010d35",
+    "MEVProtector": "0x44f2468b17de771aCB153a98EddCa7263841450b",
+    "DeterministicMultiFlashLoan": "0xfaAA8BE0a0D5Ca725e4413680E78E3C72047A308",
+    "ORCHH_ASPRegistry": "0x47cc53F7C9A7dFb4021e3e5FF0b9b81cf7B61F8B",
+    "ORCHH_Executor": "0xEbD2d5e3Fe94511b88e9125b0c87Fea16b85373f",
+}
+
+PROFIT_VAULT = "0x73B3b1dE0F489c5279e555121d2b84B0d3C9D801"
+
+DEPLOYED_CHAINS = {
+    42161: {"name": "Arbitrum", "deployed": True, "rpc": "https://arb1.arbitrum.io/rpc"},
+    8453: {"name": "Base", "deployed": True, "rpc": "https://mainnet.base.org"},
+    10: {"name": "Optimism", "deployed": False, "cost": "0.008 ETH"},
+    137: {"name": "Polygon", "deployed": False, "cost": "0.01 MATIC"},
+    534352: {"name": "Scroll", "deployed": False, "cost": "0.0003 ETH"},
+    59144: {"name": "Linea", "deployed": False, "cost": "0.0003 ETH"},
+    324: {"name": "zkSync", "deployed": False, "cost": "0.0007 ETH"},
+}
+
+
+@app.get("/api/v1/deployment/status")
+async def get_deployment_status():
+    """Get smart contract deployment status across all chains."""
+    return {
+        "profit_vault": PROFIT_VAULT,
+        "contracts": DEPLOYED_CONTRACTS,
+        "chains": DEPLOYED_CHAINS,
+        "deployed_count": sum(1 for c in DEPLOYED_CHAINS.values() if c.get("deployed")),
+        "pending_count": sum(1 for c in DEPLOYED_CHAINS.values() if not c.get("deployed")),
+        "prime_directive": {
+            "min_profit_bps": 50,
+            "max_gas_ratio_bps": 300,
+            "max_sources": 6,
+            "profit_routing": "automatic"
+        }
+    }
+
+
+@app.get("/api/v1/deployment/contracts")
+async def get_deployed_contracts():
+    """Get deployed contract addresses."""
+    return {
+        "vault": PROFIT_VAULT,
+        "contracts": DEPLOYED_CONTRACTS,
+        "chains_deployed": ["Arbitrum (42161)", "Base (8453)"]
+    }
+
+
+@app.get("/api/v1/vault/balance")
+async def get_vault_balance():
+    """Get profit vault balance across deployed chains."""
+    try:
+        from cross_chain_domination.auto_deploy_funder import auto_funder
+        import asyncio
+        
+        result = await auto_funder.check_and_fund_deployment()
+        return result
+    except Exception as e:
+        logging.error(f"Vault balance error: {e}")
+        return {
+            "profit_vault": PROFIT_VAULT,
+            "error": str(e),
+            "note": "Check vault balance manually on block explorer"
+        }
