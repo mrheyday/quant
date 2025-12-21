@@ -1204,6 +1204,18 @@ wheels = [
 ]
 
 [[package]]
+name = "flashbots"
+version = "2.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "web3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/26/26/581de75c06b28fb2072e8efcdbcca0d01c63fab8072d4b4497b5cba9e0e3/flashbots-2.0.0.tar.gz", hash = "sha256:dc4a28905a545ea1e69a1411e63419b72c2b8bacd2d385cce75a4a9921d65635", size = 11121, upload-time = "2024-07-31T23:26:48.421Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/99/6b/9c309eb0b43ef0f773ba5561a7e1bb33960a926ee8cfbd2cb5667c9b9a9e/flashbots-2.0.0-py3-none-any.whl", hash = "sha256:64f09f6fbb1ba97d8d0ca307bcc204f734a24d01ea59ce94037510d539c737b3", size = 11362, upload-time = "2024-07-31T23:26:47.191Z" },
+]
+
+[[package]]
 name = "fonttools"
 version = "4.61.1"
 source = { registry = "https://pypi.org/simple" }
@@ -3086,6 +3098,7 @@ dependencies = [
     { name = "cirq" },
     { name = "cryptography" },
     { name = "fastapi" },
+    { name = "flashbots" },
     { name = "numba" },
     { name = "numpy" },
     { name = "openai" },
@@ -3119,6 +3132,7 @@ requires-dist = [
     { name = "cirq", specifier = ">=1.4.1" },
     { name = "cryptography", specifier = ">=46.0.3" },
     { name = "fastapi", specifier = ">=0.124.4" },
+    { name = "flashbots", specifier = ">=2.0.0" },
     { name = "numba", specifier = ">=0.63.1" },
     { name = "numpy", specifier = "==1.25.0" },
     { name = "openai", specifier = ">=2.13.0" },
