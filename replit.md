@@ -51,10 +51,21 @@ The system boasts 104 passing tests, including unit, integration, and comprehens
 - Polygon, Avalanche, Fantom
 - zkSync, Linea, Scroll, Manta
 
-### Flash Loan Providers
-- **Aave V3**: 0.05% fee, multi-asset, supported on Ethereum, Arbitrum, Base, Optimism, Polygon, Avalanche, Scroll.
-- **Balancer V2**: 0% fee, multi-token, supported on Ethereum, Arbitrum, Base, Optimism, Polygon, Avalanche, Gnosis.
-- **dYdX**: Near zero fee (2 wei), Ethereum mainnet only, supports WETH, DAI, USDC.
+### Flash Loan Providers (9 Protocols)
+
+| Provider | Fee | Networks | Notes |
+|----------|-----|----------|-------|
+| **Aave V3** | 0.05% | ETH, ARB, BASE, OP, POLY, AVAX, SCROLL | Multi-asset, high liquidity |
+| **Balancer V2** | 0% | ETH, ARB, BASE, OP, POLY, AVAX, GNOSIS | Zero fee, multi-token |
+| **dYdX** | 0% | ETH | WETH, DAI, USDC only |
+| **Maker DAO** | 0% | ETH | DAI flash mints, billions available |
+| **Spark** | 0% | ETH, GNOSIS | MakerDAO-backed, Aave V3 fork |
+| **Morpho Blue** | 0% | ETH, BASE | Optimized lending rates |
+| **Compound V3** | 0% | ETH, ARB, BASE, POLY, OP | USDC/WETH markets |
+| **Radiant V2** | 0.05% | ARB, BSC, ETH | Omnichain (LayerZero) |
+| **Euler V2** | 0.09% | ETH, ARB, BASE | Modular vaults |
+
+**Zero-Fee Providers**: Balancer, dYdX, Maker, Spark, Morpho, Compound V3
 
 ### Oracle Data
 - Chainlink (16 feeds)
@@ -340,5 +351,6 @@ GET /api/v1/gas/all-chains          # All chains gas prices
 | **Mempool Integration** | 5 | Real pending tx data |
 | **Liquidation Predictor** | 5 | ML-based predictions |
 | **Infura Gas API** | 8 | Real-time gas prices |
-| **TOTAL** | **74+** | Full system coverage |
+| **Flash Loan Providers** | 5 | 9 protocols, fee comparison |
+| **TOTAL** | **79+** | Full system coverage |
 

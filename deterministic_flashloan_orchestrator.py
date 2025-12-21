@@ -15,11 +15,19 @@ from decimal import Decimal
 
 class FlashLoanProvider(Enum):
     """Supported flash loan providers"""
-    AAVE = "aave"
+    AAVE_V3 = "aave_v3"
+    AAVE_V2 = "aave_v2"
     DYDX = "dydx"
-    UNISWAP = "uniswap"
+    UNISWAP_V3 = "uniswap_v3"
+    UNISWAP_V2 = "uniswap_v2"
     BALANCER = "balancer"
     CURVE = "curve"
+    MAKER = "maker"
+    EULER = "euler"
+    SPARK = "spark"
+    MORPHO = "morpho"
+    RADIANT = "radiant"
+    COMPOUND_V3 = "compound_v3"
 
 
 @dataclass

@@ -2067,3 +2067,131 @@ async def get_all_chain_gas_prices():
         "chains": results,
         "timestamp": datetime.utcnow().isoformat()
     }
+
+# ==================== FLASH LOAN PROVIDERS ====================
+
+from zero_capital_engine.aave_v3_flashloan import aave_provider
+from zero_capital_engine.balancer_flashloan import balancer_provider
+from zero_capital_engine.dydx_flashloan import dydx_provider
+from zero_capital_engine.maker_flashloan import maker_flashloan
+from zero_capital_engine.euler_flashloan import euler_flashloan
+from zero_capital_engine.spark_flashloan import spark_flashloan
+from zero_capital_engine.morpho_flashloan import morpho_flashloan
+from zero_capital_engine.radiant_flashloan import radiant_flashloan
+from zero_capital_engine.compound_v3_flashloan import compound_v3_flashloan
+
+FLASH_LOAN_PROVIDERS = {
+    "aave_v3": aave_provider,
+    "balancer": balancer_provider,
+    "dydx": dydx_provider,
+    "maker": maker_flashloan,
+    "euler": euler_flashloan,
+    "spark": spark_flashloan,
+    "morpho": morpho_flashloan,
+    "radiant": radiant_flashloan,
+    "compound_v3": compound_v3_flashloan,
+}
+
+@app.get("/api/v1/flashloan/providers")
+async def get_flash_loan_providers():
+    """Get all available flash loan providers"""
+    providers = []
+    total_networks = 0
+    for name, provider in FLASH_LOAN_PROVIDERS.items():
+        try:
+            info = provider.get_provider_info()
+            providers.append(info)
+            if hasattr(provider, 'SUPPORTED_NETWORKS'):
+                total_networks += len(provider.SUPPORTED_NETWORKS)
+            elif hasattr(provider, 'supported_chains'):
+                total_networks += len(provider.supported_chains)
+            else:
+                total_networks += 1
+        except Exception as e:
+            providers.append({"provider": name, "error": str(e)})
+    
+    return {
+        "providers": providers,
+        "count": len(providers),
+        "total_networks": total_networks
+    }
+
+@app.get("/api/v1/flashloan/providers/{provider_name}")
+async def get_flash_loan_provider_info(provider_name: str):
+    """Get specific flash loan provider info"""
+    provider = FLASH_LOAN_PROVIDERS.get(provider_name.lower())
+    if not provider:
+        return {"error": f"Provider '{provider_name}' not found", "available": list(FLASH_LOAN_PROVIDERS.keys())}
+    return provider.get_provider_info()
+
+@app.get("/api/v1/flashloan/by-chain/{chain_id}")
+async def get_flash_loan_providers_by_chain(chain_id: int):
+    """Get flash loan providers available on a specific chain"""
+    available = []
+    for name, provider in FLASH_LOAN_PROVIDERS.items():
+        try:
+            networks = getattr(provider, 'SUPPORTED_NETWORKS', getattr(provider, 'supported_chains', {}))
+            if chain_id in networks:
+                info = provider.get_provider_info()
+                info["chain_id"] = chain_id
+                available.append(info)
+        except Exception:
+            pass
+    
+    return {
+        "chain_id": chain_id,
+        "providers": available,
+        "count": len(available)
+    }
+
+@app.get("/api/v1/flashloan/fees")
+async def compare_flash_loan_fees():
+    """Compare flash loan fees across all providers"""
+    fees = []
+    for name, provider in FLASH_LOAN_PROVIDERS.items():
+        info = provider.get_provider_info()
+        fees.append({
+            "provider": name,
+            "name": info.get("name", name),
+            "fee_bps": info.get("fee_bps", 0),
+            "fee_percent": info.get("fee_bps", 0) / 100,
+            "fee_description": info.get("fee_description", "")
+        })
+    
+    fees.sort(key=lambda x: x["fee_bps"])
+    
+    return {
+        "fees": fees,
+        "lowest_fee": fees[0] if fees else None,
+        "zero_fee_providers": [f for f in fees if f["fee_bps"] == 0]
+    }
+
+@app.get("/api/v1/flashloan/summary")
+async def get_flash_loan_summary():
+    """Get summary of all flash loan capabilities"""
+    total_chains = set()
+    total_assets = set()
+    zero_fee = []
+    
+    for name, provider in FLASH_LOAN_PROVIDERS.items():
+        try:
+            info = provider.get_provider_info()
+            networks = getattr(provider, 'SUPPORTED_NETWORKS', getattr(provider, 'supported_chains', {}))
+            if isinstance(networks, dict):
+                total_chains.update(networks.keys())
+            assets = info.get("supported_assets", [])
+            if isinstance(assets, list):
+                total_assets.update(assets)
+            if info.get("fee_bps", 0) == 0:
+                zero_fee.append(name)
+        except Exception:
+            pass
+    
+    return {
+        "total_providers": len(FLASH_LOAN_PROVIDERS),
+        "total_chains_covered": len(total_chains),
+        "chains": list(total_chains),
+        "unique_assets": len(total_assets),
+        "zero_fee_providers": zero_fee,
+        "providers": list(FLASH_LOAN_PROVIDERS.keys())
+    }
