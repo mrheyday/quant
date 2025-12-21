@@ -1,6 +1,6 @@
 """
 Real Data Provider - Fetches actual on-chain prices and liquidity data
-Uses DEX subgraphs, on-chain calls, and aggregator APIs
+Uses Chainlink oracles, CoinGecko API, DEX subgraphs, and aggregator APIs
 """
 
 import os
@@ -17,6 +17,72 @@ logger = logging.getLogger(__name__)
 
 UNISWAP_V3_QUOTER = "0xb27308f9F90D607463bb33eA1BeBb41C27CE5AB6"
 UNISWAP_V3_FACTORY = "0x1F98431c8aD98523631AE4a59f267346ea31F984"
+
+CHAINLINK_FEEDS = {
+    1: {
+        "ETH/USD": "0x5f4eC3Df9cbd43714FE2740f5E3616155c5b8419",
+        "BTC/USD": "0xF4030086522a5bEEa4988F8cA5B36dbC97BeE88c",
+        "USDC/USD": "0x8fFfFfd4AfB6115b954Bd326cbe7B4BA576818f6",
+        "DAI/USD": "0xAed0c38402a5d19df6E4c03F4E2DceD6e29c1ee9",
+        "LINK/USD": "0x2c1d072e956AFFC0D435Cb7AC38EF18d24d9127c",
+    },
+    42161: {
+        "ETH/USD": "0x639Fe6ab55C921f74e7fac1ee960C0B6293ba612",
+        "BTC/USD": "0x6ce185860a4963106506C203335A2910fa59A6C8",
+        "USDC/USD": "0x50834F3163758fcC1Df9973b6e91f0F0F0434aD3",
+        "ARB/USD": "0xb2A824043730FE05F3DA2efaFa1CBbe83fa548D6",
+        "LINK/USD": "0x86E53CF1B870786351Da77A57575e79CB55812CB",
+        "DAI/USD": "0xc5C8E77B397E531B8EC06BFb0048328B30E9eCfB",
+    },
+    8453: {
+        "ETH/USD": "0x71041dddad3595F9CEd3DcCFBe3D1F4b0a16Bb70",
+        "BTC/USD": "0xCCAadC61EF76F23E0e57fBB53C03B9d85702CB2a",
+        "USDC/USD": "0x7e860098F58bBFC8648a4311b374B1D669a2bc6B",
+        "LINK/USD": "0x17CAb8FE31E32f08326e5E27412894e49B0f9D65",
+    },
+    10: {
+        "ETH/USD": "0x13e3Ee699D1909E989722E753853AE30b17e08c5",
+        "BTC/USD": "0xD702DD976Fb76Fffc2D3963D037dfDae5b04E593",
+        "USDC/USD": "0x16a9FA2FDa030272Ce99B29CF780dFA30361E0f3",
+        "OP/USD": "0x0D276FC14719f9292D5C1eA2198673d1f4269246",
+        "LINK/USD": "0xCc232dcFAAE6354cE191Bd574108c1aD03f86ceD",
+    },
+    137: {
+        "ETH/USD": "0xF9680D99D6C9589e2a93a78A04A279e509205945",
+        "BTC/USD": "0xc907E116054Ad103354f2D350FD2514433D57F6f",
+        "MATIC/USD": "0xAB594600376Ec9fD91F8e885dADF0CE036862dE0",
+        "USDC/USD": "0xfE4A8cc5b5B2366C1B58Bea3858e81843581b2F7",
+        "LINK/USD": "0xd9FFdb71EbE7496cC440152d43986Aae0AB76665",
+    },
+}
+
+CHAINLINK_ABI = [
+    {"inputs": [], "name": "latestRoundData", "outputs": [
+        {"name": "roundId", "type": "uint80"},
+        {"name": "answer", "type": "int256"},
+        {"name": "startedAt", "type": "uint256"},
+        {"name": "updatedAt", "type": "uint256"},
+        {"name": "answeredInRound", "type": "uint80"}
+    ], "stateMutability": "view", "type": "function"},
+    {"inputs": [], "name": "decimals", "outputs": [{"name": "", "type": "uint8"}], "stateMutability": "view", "type": "function"},
+]
+
+COINGECKO_IDS = {
+    "ETH": "ethereum",
+    "WETH": "ethereum",
+    "BTC": "bitcoin",
+    "WBTC": "wrapped-bitcoin",
+    "USDC": "usd-coin",
+    "USDT": "tether",
+    "DAI": "dai",
+    "ARB": "arbitrum",
+    "OP": "optimism",
+    "MATIC": "matic-network",
+    "LINK": "chainlink",
+    "UNI": "uniswap",
+    "AAVE": "aave",
+    "CRV": "curve-dao-token",
+}
 
 CHAIN_RPCS = {
     42161: "https://arb1.arbitrum.io/rpc",
@@ -268,6 +334,146 @@ class RealDataProvider:
         except Exception as e:
             logger.error(f"Gas price error: {e}")
             return None
+    
+    async def get_chainlink_price(self, pair: str, chain_id: int) -> Optional[Dict[str, Any]]:
+        """Get price from Chainlink oracle (most reliable source)."""
+        try:
+            feeds = CHAINLINK_FEEDS.get(chain_id, {})
+            feed_address = feeds.get(pair)
+            
+            if not feed_address:
+                return None
+            
+            w3 = self.get_web3(chain_id)
+            contract = w3.eth.contract(
+                address=Web3.to_checksum_address(feed_address),
+                abi=CHAINLINK_ABI
+            )
+            
+            round_data = contract.functions.latestRoundData().call()
+            decimals = contract.functions.decimals().call()
+            
+            price = round_data[1] / (10 ** decimals)
+            updated_at = round_data[3]
+            
+            return {
+                "pair": pair,
+                "price": price,
+                "decimals": decimals,
+                "updated_at": updated_at,
+                "source": "chainlink",
+                "chain_id": chain_id,
+                "feed_address": feed_address
+            }
+        except Exception as e:
+            logger.error(f"Chainlink price error for {pair} on chain {chain_id}: {e}")
+            return None
+    
+    async def get_all_chainlink_prices(self, chain_id: int) -> Dict[str, float]:
+        """Get all available Chainlink prices for a chain."""
+        prices = {}
+        feeds = CHAINLINK_FEEDS.get(chain_id, {})
+        
+        for pair in feeds.keys():
+            result = await self.get_chainlink_price(pair, chain_id)
+            if result:
+                prices[pair] = result["price"]
+        
+        return prices
+    
+    async def get_coingecko_price(self, token_symbol: str) -> Optional[Dict[str, Any]]:
+        """Get price from CoinGecko API (free tier, no API key needed)."""
+        try:
+            coin_id = COINGECKO_IDS.get(token_symbol.upper())
+            if not coin_id:
+                return None
+            
+            url = "https://api.coingecko.com/api/v3/simple/price"
+            params = {
+                "ids": coin_id,
+                "vs_currencies": "usd",
+                "include_market_cap": "true",
+                "include_24hr_vol": "true",
+                "include_24hr_change": "true",
+                "include_last_updated_at": "true"
+            }
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, params=params, timeout=10) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        coin_data = data.get(coin_id, {})
+                        
+                        return {
+                            "token": token_symbol.upper(),
+                            "price_usd": coin_data.get("usd", 0),
+                            "market_cap": coin_data.get("usd_market_cap", 0),
+                            "volume_24h": coin_data.get("usd_24h_vol", 0),
+                            "change_24h": coin_data.get("usd_24h_change", 0),
+                            "last_updated": coin_data.get("last_updated_at", 0),
+                            "source": "coingecko"
+                        }
+            return None
+        except Exception as e:
+            logger.error(f"CoinGecko price error for {token_symbol}: {e}")
+            return None
+    
+    async def get_coingecko_batch(self, tokens: List[str]) -> Dict[str, float]:
+        """Get multiple token prices from CoinGecko in one call."""
+        try:
+            coin_ids = [COINGECKO_IDS.get(t.upper()) for t in tokens if t.upper() in COINGECKO_IDS]
+            if not coin_ids:
+                return {}
+            
+            url = "https://api.coingecko.com/api/v3/simple/price"
+            params = {
+                "ids": ",".join(coin_ids),
+                "vs_currencies": "usd"
+            }
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, params=params, timeout=10) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        id_to_symbol = {v: k for k, v in COINGECKO_IDS.items()}
+                        return {
+                            id_to_symbol.get(cid, cid): info.get("usd", 0)
+                            for cid, info in data.items()
+                        }
+            return {}
+        except Exception as e:
+            logger.error(f"CoinGecko batch error: {e}")
+            return {}
+    
+    async def get_best_price(self, token_symbol: str, chain_id: int = 42161) -> Dict[str, Any]:
+        """Get best price using multiple sources with fallback priority:
+        1. Chainlink (most reliable, on-chain)
+        2. CoinGecko (global market price)
+        3. DEX price (real-time but may have slippage)
+        """
+        result = {
+            "token": token_symbol,
+            "prices": {},
+            "best_price": None,
+            "source": None,
+            "timestamp": datetime.utcnow().isoformat()
+        }
+        
+        pair = f"{token_symbol.upper()}/USD"
+        chainlink = await self.get_chainlink_price(pair, chain_id)
+        if chainlink:
+            result["prices"]["chainlink"] = chainlink["price"]
+            result["best_price"] = chainlink["price"]
+            result["source"] = "chainlink"
+        
+        coingecko = await self.get_coingecko_price(token_symbol)
+        if coingecko:
+            result["prices"]["coingecko"] = coingecko["price_usd"]
+            if not result["best_price"]:
+                result["best_price"] = coingecko["price_usd"]
+                result["source"] = "coingecko"
+        
+        return result
     
     async def health_check(self) -> Dict[str, Any]:
         results = {}

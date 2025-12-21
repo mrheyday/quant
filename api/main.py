@@ -1203,3 +1203,74 @@ async def get_gas_prices():
     except Exception as e:
         logging.error(f"Gas price error: {e}")
         return {"error": str(e)}
+
+
+# ==================== CHAINLINK & COINGECKO ====================
+
+@app.get("/api/v1/oracle/chainlink/{chain_id}")
+async def get_chainlink_prices(chain_id: int):
+    """Get all Chainlink oracle prices for a chain."""
+    try:
+        from intelligence_supremacy.real_data_provider import data_provider
+        prices = await data_provider.get_all_chainlink_prices(chain_id)
+        return {
+            "chain_id": chain_id,
+            "prices": prices,
+            "source": "chainlink",
+            "timestamp": datetime.utcnow().isoformat()
+        }
+    except Exception as e:
+        logging.error(f"Chainlink error: {e}")
+        return {"error": str(e)}
+
+
+@app.get("/api/v1/oracle/chainlink/{chain_id}/{pair}")
+async def get_chainlink_price(chain_id: int, pair: str):
+    """Get specific Chainlink price (e.g., ETH/USD)."""
+    try:
+        from intelligence_supremacy.real_data_provider import data_provider
+        result = await data_provider.get_chainlink_price(pair.upper(), chain_id)
+        if result:
+            return result
+        return {"error": f"No feed found for {pair} on chain {chain_id}"}
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@app.get("/api/v1/coingecko/{token}")
+async def get_coingecko_price(token: str):
+    """Get token price from CoinGecko."""
+    try:
+        from intelligence_supremacy.real_data_provider import data_provider
+        result = await data_provider.get_coingecko_price(token.upper())
+        if result:
+            return result
+        return {"error": f"Token {token} not found"}
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@app.get("/api/v1/coingecko/batch")
+async def get_coingecko_batch(tokens: str = "ETH,BTC,ARB,OP"):
+    """Get multiple token prices from CoinGecko. Tokens as comma-separated list."""
+    try:
+        from intelligence_supremacy.real_data_provider import data_provider
+        token_list = [t.strip() for t in tokens.split(",")]
+        prices = await data_provider.get_coingecko_batch(token_list)
+        return {
+            "prices": prices,
+            "source": "coingecko",
+            "timestamp": datetime.utcnow().isoformat()
+        }
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@app.get("/api/v1/price/{token}")
+async def get_best_price(token: str, chain_id: int = 42161):
+    """Get best price from multiple sources (Chainlink > CoinGecko)."""
+    try:
+        from intelligence_supremacy.real_data_provider import data_provider
+        return await data_provider.get_best_price(token.upper(), chain_id)
+    except Exception as e:
+        return {"error": str(e)}
