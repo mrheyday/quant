@@ -495,6 +495,140 @@ class RealDataProvider:
         
         return result
     
+    async def get_1inch_quote(self, chain_id: int, src_token: str, dst_token: str, 
+                               amount: str, slippage: float = 1.0) -> Optional[Dict[str, Any]]:
+        """Get swap quote from 1inch with route and slippage prediction."""
+        try:
+            chain_map = {1: "1", 42161: "42161", 8453: "8453", 10: "10", 137: "137"}
+            chain_str = chain_map.get(chain_id)
+            if not chain_str:
+                return None
+            
+            url = f"https://api.1inch.dev/swap/v6.0/{chain_str}/quote"
+            params = {
+                "src": src_token,
+                "dst": dst_token,
+                "amount": amount,
+            }
+            headers = {"accept": "application/json"}
+            
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url, params=params, headers=headers, timeout=15) as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        
+                        src_amount = int(amount)
+                        dst_amount = int(data.get("dstAmount", 0))
+                        
+                        estimated_gas = int(data.get("gas", 0))
+                        
+                        protocols = data.get("protocols", [])
+                        route_parts = []
+                        for route in protocols:
+                            for step in route:
+                                for part in step:
+                                    route_parts.append({
+                                        "name": part.get("name", "Unknown"),
+                                        "part": part.get("part", 0),
+                                        "fromToken": part.get("fromTokenAddress", ""),
+                                        "toToken": part.get("toTokenAddress", ""),
+                                    })
+                        
+                        return {
+                            "chain_id": chain_id,
+                            "src_token": src_token,
+                            "dst_token": dst_token,
+                            "src_amount": amount,
+                            "dst_amount": str(dst_amount),
+                            "estimated_gas": estimated_gas,
+                            "route": route_parts,
+                            "route_count": len(route_parts),
+                            "source": "1inch",
+                            "timestamp": datetime.utcnow().isoformat()
+                        }
+            return None
+        except Exception as e:
+            logger.error(f"1inch quote error: {e}")
+            return None
+    
+    async def predict_slippage(self, chain_id: int, src_token: str, dst_token: str, 
+                                amount: str) -> Dict[str, Any]:
+        """Predict slippage by comparing quotes at different amounts."""
+        try:
+            base_amount = int(amount)
+            amounts_to_test = [
+                base_amount,
+                base_amount * 2,
+                base_amount * 5,
+                base_amount * 10,
+            ]
+            
+            results = []
+            base_rate = None
+            
+            for test_amount in amounts_to_test:
+                quote = await self.get_1inch_quote(chain_id, src_token, dst_token, str(test_amount))
+                if quote:
+                    src = int(quote["src_amount"])
+                    dst = int(quote["dst_amount"])
+                    rate = dst / src if src > 0 else 0
+                    
+                    if base_rate is None:
+                        base_rate = rate
+                    
+                    slippage_bps = ((base_rate - rate) / base_rate * 10000) if base_rate > 0 else 0
+                    
+                    results.append({
+                        "amount": str(test_amount),
+                        "rate": rate,
+                        "slippage_bps": round(slippage_bps, 2),
+                        "route_count": quote.get("route_count", 0)
+                    })
+                
+                await asyncio.sleep(0.3)
+            
+            max_slippage = max([r["slippage_bps"] for r in results]) if results else 0
+            
+            return {
+                "chain_id": chain_id,
+                "src_token": src_token,
+                "dst_token": dst_token,
+                "base_amount": amount,
+                "slippage_analysis": results,
+                "max_slippage_bps": max_slippage,
+                "recommendation": "safe" if max_slippage < 50 else "caution" if max_slippage < 100 else "high_risk",
+                "timestamp": datetime.utcnow().isoformat()
+            }
+        except Exception as e:
+            logger.error(f"Slippage prediction error: {e}")
+            return {"error": str(e)}
+    
+    async def find_best_route(self, chain_id: int, src_token: str, dst_token: str, 
+                               amount: str) -> Dict[str, Any]:
+        """Find the best swap route using 1inch aggregator."""
+        quote = await self.get_1inch_quote(chain_id, src_token, dst_token, amount)
+        
+        if not quote:
+            return {"error": "Could not get quote from 1inch"}
+        
+        route_summary = []
+        for part in quote.get("route", []):
+            route_summary.append(f"{part['name']} ({part['part']}%)")
+        
+        return {
+            "chain_id": chain_id,
+            "src_token": src_token,
+            "dst_token": dst_token,
+            "amount_in": quote["src_amount"],
+            "amount_out": quote["dst_amount"],
+            "estimated_gas": quote["estimated_gas"],
+            "route_summary": " -> ".join(route_summary) if route_summary else "Direct swap",
+            "route_details": quote.get("route", []),
+            "aggregator": "1inch_v6",
+            "router_address": ONEINCH_AGGREGATOR_V6,
+            "timestamp": datetime.utcnow().isoformat()
+        }
+    
     async def health_check(self) -> Dict[str, Any]:
         results = {}
         for chain_id, rpc in CHAIN_RPCS.items():

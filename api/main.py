@@ -1388,3 +1388,57 @@ async def get_best_price(token: str, chain_id: int = 42161):
         return await data_provider.get_best_price(token.upper(), chain_id)
     except Exception as e:
         return {"error": str(e)}
+
+
+# ==================== 1INCH ROUTE & SLIPPAGE ====================
+
+@app.get("/api/v1/route")
+async def get_best_route(
+    chain_id: int = 42161,
+    src: str = "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+    dst: str = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    amount: str = "1000000000000000000"
+):
+    """Find best swap route using 1inch aggregator.
+    Default: 1 WETH -> USDC on Arbitrum
+    """
+    try:
+        from intelligence_supremacy.real_data_provider import data_provider
+        return await data_provider.find_best_route(chain_id, src, dst, amount)
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@app.get("/api/v1/slippage")
+async def predict_slippage(
+    chain_id: int = 42161,
+    src: str = "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+    dst: str = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    amount: str = "1000000000000000000"
+):
+    """Predict slippage at different trade sizes.
+    Tests 1x, 2x, 5x, 10x of base amount.
+    """
+    try:
+        from intelligence_supremacy.real_data_provider import data_provider
+        return await data_provider.predict_slippage(chain_id, src, dst, amount)
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@app.get("/api/v1/quote")
+async def get_swap_quote(
+    chain_id: int = 42161,
+    src: str = "0x82aF49447D8a07e3bd95BD0d56f35241523fBab1",
+    dst: str = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    amount: str = "1000000000000000000"
+):
+    """Get swap quote from 1inch with route details."""
+    try:
+        from intelligence_supremacy.real_data_provider import data_provider
+        result = await data_provider.get_1inch_quote(chain_id, src, dst, amount)
+        if result:
+            return result
+        return {"error": "Could not get quote"}
+    except Exception as e:
+        return {"error": str(e)}
