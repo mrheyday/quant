@@ -7,7 +7,7 @@ Includes AI-powered deterministic trade validation.
 import os
 import logging
 from datetime import datetime, timedelta
-from typing import List, Optional
+from typing import List, Optional, Dict
 from decimal import Decimal
 
 from fastapi import FastAPI, Depends, HTTPException, Query, BackgroundTasks
@@ -656,15 +656,193 @@ async def get_deterministic_constraints():
                 "Gas optimization"
             ],
             "deterministic_constraints": agent.DETERMINISTIC_CONSTRAINTS,
+            "trading_behavior": agent.TRADING_BEHAVIOR,
             "thresholds": {
                 "max_trade_amount": agent.max_trade_amount,
                 "min_profit_threshold_percent": agent.min_profit_threshold,
                 "max_slippage_percent": agent.max_slippage,
                 "max_gas_ratio": agent.max_gas_ratio,
-                "min_confidence_threshold": agent.min_confidence_threshold
+                "min_confidence_threshold": agent.min_confidence_threshold,
+                "min_flash_loan_sources": agent.min_flash_loan_sources,
+                "max_flash_loan_sources": agent.max_flash_loan_sources,
+                "max_pool_utilization": agent.max_pool_utilization,
+                "trades_per_day_limit": agent.trades_per_day_limit
             }
         }
         
     except Exception as e:
         logging.error(f"Constraints retrieval error: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to get constraints: {str(e)}")
+
+
+# ============================================================================
+# PRIVATE BUNDLE RELAYER ENDPOINTS
+# ============================================================================
+
+from private_bundle_relayer import (
+    HybridPrivateBundler, FlashLoanBundle, RelayerType, 
+    BundleStatus, get_private_bundler, create_flashloan_bundle
+)
+from deterministic_flashloan_orchestrator import (
+    DeterministicFlashLoanOrchestrator, FlashLoanRequest,
+    DeterministicFlashLoanBatch
+)
+
+
+class PrivateBundleRequest(BaseModel):
+    """Request for private bundle submission"""
+    bundle_id: str
+    chain_id: int
+    transactions: List[Dict]
+    target_block: Optional[int] = None
+    prefer_relayer: Optional[str] = None  # "gelato", "flashbots", or None for both
+
+
+class MultiFlashLoanRequest(BaseModel):
+    """Request for multi-source flash loan execution"""
+    batch_id: str
+    chain_id: int
+    flash_loans: List[Dict]  # List of {provider, token, amount}
+    expected_profit: int
+    gas_cost: int
+    pool_liquidities: Dict[str, int]
+    estimated_slippage_pct: float
+
+
+@app.post("/api/v1/bundle/submit")
+async def submit_private_bundle(request: PrivateBundleRequest):
+    """
+    Submit a bundle through MEV-protected private channels.
+    
+    Uses Gelato Network and/or Flashbots for private transaction relay.
+    All transactions are protected from front-running and sandwich attacks.
+    """
+    try:
+        bundler = get_private_bundler()
+        
+        bundle = FlashLoanBundle(
+            bundle_id=request.bundle_id,
+            chain_id=request.chain_id,
+            transactions=request.transactions,
+            target_block=request.target_block
+        )
+        
+        prefer = None
+        if request.prefer_relayer == "gelato":
+            prefer = RelayerType.GELATO
+        elif request.prefer_relayer == "flashbots":
+            prefer = RelayerType.FLASHBOTS
+        
+        results = await bundler.submit_bundle(bundle, prefer_relayer=prefer)
+        
+        return {
+            "bundle_id": request.bundle_id,
+            "execution_hash": bundle.execution_hash,
+            "results": {
+                name: {
+                    "status": r.status.value,
+                    "task_id": r.task_id,
+                    "bundle_hash": r.bundle_hash,
+                    "error": r.error
+                }
+                for name, r in results.items()
+            }
+        }
+        
+    except Exception as e:
+        logging.error(f"Bundle submission error: {e}")
+        raise HTTPException(status_code=500, detail=f"Bundle submission failed: {str(e)}")
+
+
+@app.post("/api/v1/flashloan/validate")
+async def validate_multi_flashloan(request: MultiFlashLoanRequest):
+    """
+    Validate a multi-source flash loan batch against deterministic constraints.
+    
+    DETERMINISTIC VALIDATION:
+    - 1-6 flash loan sources
+    - Profitability check (min 0.5% margin)
+    - Liquidity constraints (max 10% pool utilization)
+    - Slippage bounds (max 0.5%)
+    - Gas ratio check (max 3% of profit)
+    
+    Returns validation results and abort status if conditions not met.
+    """
+    try:
+        orchestrator = DeterministicFlashLoanOrchestrator(
+            contract_address="0x0000000000000000000000000000000000000000",
+            chain_id=request.chain_id
+        )
+        
+        batch = orchestrator.create_batch()
+        
+        for loan in request.flash_loans:
+            req = FlashLoanRequest(
+                provider=loan.get("provider", ""),
+                token=loan.get("token", ""),
+                amount=loan.get("amount", 0),
+                callback_data=loan.get("callback_data", "0x")
+            )
+            batch.add_request(req)
+        
+        is_valid, message, validation_results = orchestrator.full_validation(
+            batch=batch,
+            expected_profit=request.expected_profit,
+            gas_cost=request.gas_cost,
+            pool_liquidities=request.pool_liquidities,
+            estimated_slippage_pct=request.estimated_slippage_pct
+        )
+        
+        batch.generate_execution_hash(0, request.chain_id)
+        
+        return {
+            "batch_id": request.batch_id,
+            "is_valid": is_valid,
+            "message": message,
+            "execution_hash": batch.execution_hash,
+            "validation_results": validation_results,
+            "determinism_report": orchestrator.get_determinism_report(batch),
+            "abort_status": "ABORTED" if not is_valid else "APPROVED"
+        }
+        
+    except Exception as e:
+        logging.error(f"Flash loan validation error: {e}")
+        raise HTTPException(status_code=500, detail=f"Validation failed: {str(e)}")
+
+
+@app.get("/api/v1/bundle/status/{task_id}")
+async def get_bundle_status(task_id: str):
+    """Get the status of a submitted bundle."""
+    try:
+        bundler = get_private_bundler()
+        statuses = await bundler.get_bundle_status(
+            bundle_id="",
+            task_id=task_id,
+            bundle_hash=task_id
+        )
+        
+        return {
+            "task_id": task_id,
+            "statuses": {
+                name: status.value for name, status in statuses.items()
+            }
+        }
+        
+    except Exception as e:
+        logging.error(f"Status check error: {e}")
+        raise HTTPException(status_code=500, detail=f"Status check failed: {str(e)}")
+
+
+@app.get("/api/v1/bundle/history")
+async def get_bundle_history():
+    """Get the history of submitted bundles."""
+    try:
+        bundler = get_private_bundler()
+        return {
+            "submission_count": len(bundler.submission_history),
+            "history": bundler.submission_history[-20:]  # Last 20 submissions
+        }
+        
+    except Exception as e:
+        logging.error(f"History retrieval error: {e}")
+        raise HTTPException(status_code=500, detail=f"History retrieval failed: {str(e)}")

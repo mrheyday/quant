@@ -130,8 +130,23 @@ YOU DO NOT:
         "No randomness or external oracle dependencies",
         "MEV-resistant through deterministic sequencing",
         "Slippage within strictly defined bounds",
-        "Deadline must be enforced on-chain"
+        "Deadline must be enforced on-chain",
+        "Multi-source flash loans (1-6 sources) for reduced slippage",
+        "Max loan size limited by pool liquidity",
+        "Only execute trades with proven profitability",
+        "Abort immediately when conditions change",
+        "MEV-protected private broadcast only (Gelato/Flashbots)"
     ]
+    
+    TRADING_BEHAVIOR = """
+CONSERVATIVE TRADING BEHAVIOR:
+1. DO LESS TRADES - Quality over quantity
+2. DETERMINISTIC PRIMARY - Mathematical verification is the only strategy source
+3. ABORT FREELY - Stop any trade when profitability uncertain
+4. NEVER SPECULATE - No market predictions or probabilistic reasoning
+5. PRIVATE ONLY - All broadcasts through MEV-protected channels
+6. MULTI-SOURCE - Use 1-6 smaller flash loans to minimize slippage
+"""
 
     def __init__(self):
         """Initialize the Deterministic Trade Validation Agent"""
@@ -141,15 +156,25 @@ YOU DO NOT:
         self.total_validated = 0
         self.total_approved = 0
         self.total_rejected = 0
+        self.total_aborted = 0
 
-        # Strict deterministic thresholds
+        # STRICT deterministic thresholds (conservative)
         self.max_trade_amount = 100000  # Max trade amount in USD
-        self.min_profit_threshold = 0.5  # Min 0.5% profit (strict)
-        self.max_slippage = 1.0  # Max 1% slippage (stricter for deterministic)
-        self.max_gas_ratio = 0.05  # Max 5% of profit for gas (stricter)
-        self.min_confidence_threshold = 0.85  # Require high confidence
+        self.min_profit_threshold = 0.5  # Min 0.5% profit
+        self.max_slippage = 0.5  # Max 0.5% slippage (very strict)
+        self.max_gas_ratio = 0.03  # Max 3% of profit for gas
+        self.min_confidence_threshold = 0.9  # 90% confidence required
+        
+        # Multi-source flash loan limits
+        self.min_flash_loan_sources = 1
+        self.max_flash_loan_sources = 6
+        self.max_pool_utilization = 0.1  # Max 10% of pool liquidity
+        
+        # Trading behavior
+        self.trades_per_day_limit = 10  # Conservative - fewer trades
+        self.abort_on_uncertainty = True  # Always abort if uncertain
 
-        logger.info("Deterministic Trade Validation Agent initialized")
+        logger.info("Deterministic Trade Validation Agent initialized (Conservative Mode)")
 
     def _build_validation_prompt(self, trade: TradeRequest) -> str:
         """Build deterministic validation prompt"""

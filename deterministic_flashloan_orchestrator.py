@@ -52,6 +52,9 @@ class FlashLoanRequest:
 class DeterministicFlashLoanBatch:
     """Manages deterministic multi-flashloan batch execution"""
     
+    MIN_SOURCES = 1
+    MAX_SOURCES = 6
+    
     def __init__(self, batch_id: int):
         self.batch_id = batch_id
         self.requests: List[FlashLoanRequest] = []
@@ -59,10 +62,23 @@ class DeterministicFlashLoanBatch:
         self.profit: int = 0
         self.timestamp: int = 0
         self.success: bool = False
+        self.is_aborted: bool = False
+        self.abort_reason: str = ""
     
-    def add_request(self, request: FlashLoanRequest) -> None:
-        """Add flash loan request to batch"""
+    def add_request(self, request: FlashLoanRequest) -> bool:
+        """Add flash loan request to batch. Returns False if at max capacity."""
+        if len(self.requests) >= self.MAX_SOURCES:
+            return False
         self.requests.append(request)
+        return True
+    
+    def can_accept_more(self) -> bool:
+        """Check if batch can accept more requests"""
+        return len(self.requests) < self.MAX_SOURCES
+    
+    def is_valid_source_count(self) -> bool:
+        """Validate source count is within 1-6 range"""
+        return self.MIN_SOURCES <= len(self.requests) <= self.MAX_SOURCES
     
     def validate_deterministic_order(self) -> bool:
         """Validate that requests are in deterministic order"""
@@ -135,11 +151,38 @@ class DeterministicFlashLoanBatch:
         }
 
 
+class BatchStatus(Enum):
+    """Status of a flash loan batch"""
+    PENDING = "pending"
+    VALIDATING = "validating"
+    APPROVED = "approved"
+    EXECUTING = "executing"
+    COMPLETED = "completed"
+    ABORTED = "aborted"
+    FAILED = "failed"
+
+
 class DeterministicFlashLoanOrchestrator:
     """
     Orchestrates deterministic multi-flashloan execution
     Ensures gas-free batch processing with deterministic ordering
+    
+    DETERMINISTIC CONSTRAINTS:
+    - 1-6 flash loan sources merged into atomic transaction
+    - Smaller loans reduce slippage
+    - Only profitable trades executed
+    - Max size limited by pool liquidity and slippage
+    - MEV-protected private broadcast only
+    - Abort if profitability conditions not met
     """
+    
+    # Strict deterministic limits
+    MIN_SOURCES = 1
+    MAX_SOURCES = 6
+    MIN_PROFIT_MARGIN_BPS = 50  # 0.5% minimum profit
+    MAX_GAS_RATIO = 0.03  # Max 3% of profit for gas
+    MAX_SLIPPAGE_PCT = 0.5  # Max 0.5% slippage
+    MIN_CONFIDENCE = 0.9  # 90% confidence required
     
     def __init__(self, contract_address: str, chain_id: int = 1):
         self.contract_address = contract_address
@@ -147,6 +190,8 @@ class DeterministicFlashLoanOrchestrator:
         self.batches: Dict[int, DeterministicFlashLoanBatch] = {}
         self.batch_counter = 0
         self.total_profit = 0
+        self.aborted_batches: List[int] = []
+        self.executed_batches: List[int] = []
     
     def create_batch(self) -> DeterministicFlashLoanBatch:
         """Create new execution batch"""
@@ -249,6 +294,247 @@ class DeterministicFlashLoanOrchestrator:
             "request_sequence": [
                 f"{req.token}:{req.amount}" for req in batch.requests
             ]
+        }
+    
+    def validate_source_count(self, batch: DeterministicFlashLoanBatch) -> Tuple[bool, str]:
+        """
+        Validate batch has 1-6 sources (smaller loans reduce slippage)
+        """
+        count = len(batch.requests)
+        if count < self.MIN_SOURCES:
+            return False, f"Batch requires at least {self.MIN_SOURCES} source(s), got {count}"
+        if count > self.MAX_SOURCES:
+            return False, f"Batch exceeds max {self.MAX_SOURCES} sources, got {count}"
+        return True, f"Valid source count: {count}"
+    
+    def validate_profitability(
+        self,
+        batch: DeterministicFlashLoanBatch,
+        expected_profit: int,
+        gas_cost: int,
+        total_borrowed: int
+    ) -> Tuple[bool, str, Dict]:
+        """
+        Validate trade profitability meets deterministic requirements
+        
+        STRICT REQUIREMENTS:
+        - Profit must exceed gas costs
+        - Profit margin must be >= MIN_PROFIT_MARGIN_BPS
+        - Gas ratio must be <= MAX_GAS_RATIO
+        """
+        if expected_profit <= 0:
+            return False, "ABORT: Expected profit is zero or negative", {
+                "expected_profit": expected_profit,
+                "abort_reason": "non_positive_profit"
+            }
+        
+        # Check gas ratio
+        if expected_profit > 0:
+            gas_ratio = gas_cost / expected_profit
+            if gas_ratio > self.MAX_GAS_RATIO:
+                return False, f"ABORT: Gas ratio {gas_ratio:.2%} exceeds max {self.MAX_GAS_RATIO:.2%}", {
+                    "gas_ratio": gas_ratio,
+                    "max_allowed": self.MAX_GAS_RATIO,
+                    "abort_reason": "gas_ratio_exceeded"
+                }
+        
+        # Check profit margin in basis points
+        if total_borrowed > 0:
+            profit_margin_bps = (expected_profit / total_borrowed) * 10000
+            if profit_margin_bps < self.MIN_PROFIT_MARGIN_BPS:
+                return False, f"ABORT: Profit margin {profit_margin_bps:.2f}bps below min {self.MIN_PROFIT_MARGIN_BPS}bps", {
+                    "profit_margin_bps": profit_margin_bps,
+                    "min_required_bps": self.MIN_PROFIT_MARGIN_BPS,
+                    "abort_reason": "insufficient_margin"
+                }
+        
+        return True, "Profitability validated", {
+            "expected_profit": expected_profit,
+            "gas_cost": gas_cost,
+            "gas_ratio": gas_cost / expected_profit if expected_profit > 0 else float('inf'),
+            "profit_margin_bps": (expected_profit / total_borrowed * 10000) if total_borrowed > 0 else 0
+        }
+    
+    def validate_liquidity_constraints(
+        self,
+        batch: DeterministicFlashLoanBatch,
+        pool_liquidities: Dict[str, int],
+        max_utilization_pct: float = 0.1
+    ) -> Tuple[bool, str, Dict]:
+        """
+        Validate flash loan size against pool liquidity
+        
+        Max loan size = pool_liquidity * max_utilization_pct
+        to minimize slippage impact
+        
+        SECURITY: Missing pool liquidity data = REJECT (not allow)
+        """
+        violations = []
+        validations = []
+        missing_data = []
+        
+        for req in batch.requests:
+            if req.token not in pool_liquidities:
+                missing_data.append({
+                    "token": req.token,
+                    "error": "No liquidity data provided"
+                })
+                continue
+                
+            pool_liquidity = pool_liquidities[req.token]
+            if pool_liquidity <= 0:
+                violations.append({
+                    "token": req.token,
+                    "requested": req.amount,
+                    "pool_liquidity": 0,
+                    "error": "Pool has zero liquidity"
+                })
+                continue
+                
+            max_allowed = int(pool_liquidity * max_utilization_pct)
+            
+            if req.amount > max_allowed:
+                violations.append({
+                    "token": req.token,
+                    "requested": req.amount,
+                    "max_allowed": max_allowed,
+                    "pool_liquidity": pool_liquidity,
+                    "utilization_pct": (req.amount / pool_liquidity * 100)
+                })
+            else:
+                validations.append({
+                    "token": req.token,
+                    "amount": req.amount,
+                    "within_limits": True
+                })
+        
+        if missing_data:
+            return False, f"ABORT: Missing liquidity data for {len(missing_data)} token(s)", {
+                "missing_data": missing_data,
+                "abort_reason": "missing_liquidity_data"
+            }
+        
+        if violations:
+            return False, f"ABORT: {len(violations)} loan(s) exceed liquidity constraints", {
+                "violations": violations,
+                "abort_reason": "liquidity_exceeded"
+            }
+        
+        return True, "All loans within liquidity constraints", {
+            "validated_loans": len(validations),
+            "max_utilization_pct": max_utilization_pct
+        }
+    
+    def validate_slippage(
+        self,
+        batch: DeterministicFlashLoanBatch,
+        estimated_slippage_pct: float
+    ) -> Tuple[bool, str]:
+        """
+        Validate estimated slippage is within bounds
+        """
+        if estimated_slippage_pct > self.MAX_SLIPPAGE_PCT:
+            return False, f"ABORT: Estimated slippage {estimated_slippage_pct:.2f}% exceeds max {self.MAX_SLIPPAGE_PCT}%"
+        return True, f"Slippage {estimated_slippage_pct:.2f}% within bounds"
+    
+    def abort_batch(self, batch_id: int, reason: str) -> Dict:
+        """
+        Abort a batch execution
+        Called when conditions for profitable trade are not met
+        """
+        if batch_id in self.batches:
+            self.aborted_batches.append(batch_id)
+            batch = self.batches[batch_id]
+            
+            return {
+                "batch_id": batch_id,
+                "status": BatchStatus.ABORTED.value,
+                "reason": reason,
+                "execution_hash": batch.execution_hash,
+                "timestamp": "aborted",
+                "requests_aborted": len(batch.requests)
+            }
+        
+        return {
+            "batch_id": batch_id,
+            "status": "not_found",
+            "reason": reason
+        }
+    
+    def full_validation(
+        self,
+        batch: DeterministicFlashLoanBatch,
+        expected_profit: int,
+        gas_cost: int,
+        pool_liquidities: Dict[str, int],
+        estimated_slippage_pct: float
+    ) -> Tuple[bool, str, Dict]:
+        """
+        Perform full deterministic validation of batch
+        
+        Returns:
+            Tuple of (is_valid, message, validation_details)
+        """
+        validation_results = {}
+        
+        # 1. Source count validation
+        valid, msg = self.validate_source_count(batch)
+        validation_results["source_count"] = {"valid": valid, "message": msg}
+        if not valid:
+            self.abort_batch(batch.batch_id, msg)
+            return False, msg, validation_results
+        
+        # 2. Deterministic ordering validation
+        if not batch.validate_deterministic_order():
+            batch.sort_deterministically()
+        
+        validation_results["ordering"] = {
+            "valid": batch.validate_deterministic_order(),
+            "message": "Deterministic ordering validated"
+        }
+        
+        # 3. Profitability validation
+        total_borrowed = sum(req.amount for req in batch.requests)
+        valid, msg, details = self.validate_profitability(
+            batch, expected_profit, gas_cost, total_borrowed
+        )
+        validation_results["profitability"] = {"valid": valid, "message": msg, "details": details}
+        if not valid:
+            self.abort_batch(batch.batch_id, msg)
+            return False, msg, validation_results
+        
+        # 4. Liquidity constraints validation
+        valid, msg, details = self.validate_liquidity_constraints(batch, pool_liquidities)
+        validation_results["liquidity"] = {"valid": valid, "message": msg, "details": details}
+        if not valid:
+            self.abort_batch(batch.batch_id, msg)
+            return False, msg, validation_results
+        
+        # 5. Slippage validation
+        valid, msg = self.validate_slippage(batch, estimated_slippage_pct)
+        validation_results["slippage"] = {"valid": valid, "message": msg}
+        if not valid:
+            self.abort_batch(batch.batch_id, msg)
+            return False, msg, validation_results
+        
+        return True, "All validations passed - batch approved for MEV-protected execution", validation_results
+    
+    def get_execution_stats(self) -> Dict:
+        """Get orchestrator statistics"""
+        return {
+            "total_batches": self.batch_counter,
+            "executed_batches": len(self.executed_batches),
+            "aborted_batches": len(self.aborted_batches),
+            "abort_rate": len(self.aborted_batches) / self.batch_counter if self.batch_counter > 0 else 0,
+            "total_profit": self.total_profit,
+            "constraints": {
+                "min_sources": self.MIN_SOURCES,
+                "max_sources": self.MAX_SOURCES,
+                "min_profit_margin_bps": self.MIN_PROFIT_MARGIN_BPS,
+                "max_gas_ratio": self.MAX_GAS_RATIO,
+                "max_slippage_pct": self.MAX_SLIPPAGE_PCT,
+                "min_confidence": self.MIN_CONFIDENCE
+            }
         }
 
 

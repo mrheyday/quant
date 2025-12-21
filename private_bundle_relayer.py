@@ -328,9 +328,13 @@ class FlashbotsPrivateRelayer(BasePrivateRelayer):
     
     def _sign_flashbots_payload(self, payload: Dict) -> str:
         """Sign payload for Flashbots authentication"""
+        if not self.signer:
+            raise ValueError("Signer not initialized")
         body = json.dumps(payload)
-        message = Web3.keccak(text=body)
-        signed = self.signer.sign_message(message)
+        # Flashbots expects signature of the keccak hash of the body as text
+        from eth_account.messages import encode_defunct
+        signable = encode_defunct(text=body)
+        signed = self.signer.sign_message(signable)
         return f"{self.signer.address}:{signed.signature.hex()}"
     
     async def submit_bundle(self, bundle: FlashLoanBundle) -> RelayResult:
@@ -478,10 +482,11 @@ class FlashbotsPrivateRelayer(BasePrivateRelayer):
             logger.error(f"Simulation error: {e}")
             return {"success": False, "error": str(e)}
     
-    async def get_status(self, bundle_hash: str) -> BundleStatus:
+    async def get_status(self, task_id: str) -> BundleStatus:
         """Get bundle status (Flashbots doesn't have persistent status API)"""
         # Flashbots bundles are either included or not
         # Status is determined by checking if the bundle was included in the target block
+        # task_id here represents bundle_hash for Flashbots
         return BundleStatus.PENDING
     
     async def close(self):

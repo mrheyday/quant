@@ -28,13 +28,35 @@ Comprehensive Python-based DeFi automation system with Solidity smart contracts 
 - Restricted to deterministic solving approaches ONLY (no speculation, probabilistic methods, or market prediction)
 - **Core Skills**: Mathematical verification, Constraint solving, MEV resistance analysis, Execution hash validation, Gas optimization
 - **API Endpoints**: `/api/v1/ai/validate`, `/api/v1/ai/batch-validate`, `/api/v1/ai/strategy`, `/api/v1/ai/stats`, `/api/v1/ai/constraints`
-- **Deterministic Constraints Enforced**:
-  - Trade ordering must be deterministic (sorted by token address, then amount)
-  - Execution hash must be reproducible
-  - Profit must exceed gas costs by minimum threshold
-  - All flash loans must be atomic (all succeed or all fail)
-  - No randomness or external oracle dependencies
-  - MEV-resistant through deterministic sequencing
+- **Conservative Trading Behavior**:
+  - DO LESS TRADES - Quality over quantity (max 10/day)
+  - DETERMINISTIC PRIMARY - Mathematical verification is the only strategy source
+  - ABORT FREELY - Stop any trade when profitability uncertain
+  - NEVER SPECULATE - No market predictions or probabilistic reasoning
+  - PRIVATE ONLY - All broadcasts through MEV-protected channels
+  - MULTI-SOURCE - Use 1-6 smaller flash loans to minimize slippage
+
+### 1c. **Private Bundle Relayer** (`private_bundle_relayer.py`)
+- **MEV-Protected Transaction Relay** through Gelato Network and Flashbots
+- Hybrid bundler using both relayers for redundancy
+- All transactions protected from front-running and sandwich attacks
+- **Supported Relayers**:
+  - Gelato Network: Gasless sponsored transactions across 10+ chains
+  - Flashbots: Private mempool on Ethereum mainnet/Holesky
+- **API Endpoints**: `/api/v1/bundle/submit`, `/api/v1/bundle/status`, `/api/v1/bundle/history`
+- **Security**: API keys stored in Replit Secrets (GELATO_RELAY_API_KEY, FLASHBOTS_SIGNER_KEY)
+
+### 1d. **Deterministic Flash Loan Orchestrator** (`deterministic_flashloan_orchestrator.py`)
+- Multi-source flash loan batch management (1-6 sources)
+- **Strict Validation Constraints**:
+  - Min profit margin: 0.5% (50 bps)
+  - Max gas ratio: 3% of profit
+  - Max slippage: 0.5%
+  - Max pool utilization: 10%
+  - Min confidence: 90%
+- Automatic abort when conditions not met
+- Deterministic ordering and execution hash generation
+- **API Endpoint**: `/api/v1/flashloan/validate`
 
 ### 2. **Zero Capital Engine** (`zero_capital_engine/`)
 - Flash loan arbitrage
