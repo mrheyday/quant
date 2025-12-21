@@ -2312,3 +2312,40 @@ async def get_specific_dex(chain_id: int, dex_name: str):
         "tvl_usd": dex.tvl_usd,
         "notes": dex.notes
     }
+
+# ==================== TRADING CONTROLLER ====================
+
+from trading_controller import trading_controller
+
+@app.post("/api/v1/trading/start")
+async def start_trading(
+    chains: Optional[List[int]] = None,
+    min_profit_usd: Optional[float] = None,
+    scan_interval: Optional[float] = None
+):
+    """Start the trading engine"""
+    return await trading_controller.start_trading(
+        chains=chains,
+        min_profit_usd=min_profit_usd,
+        scan_interval=scan_interval
+    )
+
+@app.post("/api/v1/trading/stop")
+async def stop_trading():
+    """Stop the trading engine"""
+    return await trading_controller.stop_trading()
+
+@app.post("/api/v1/trading/pause")
+async def pause_trading():
+    """Pause trading (continue scanning only)"""
+    return await trading_controller.pause_trading()
+
+@app.post("/api/v1/trading/resume")
+async def resume_trading():
+    """Resume trading after pause"""
+    return await trading_controller.resume_trading()
+
+@app.get("/api/v1/trading/status")
+async def get_trading_status():
+    """Get current trading engine status"""
+    return trading_controller.get_status()
