@@ -83,6 +83,18 @@ Comprehensive Python-based DeFi automation system with Solidity smart contracts 
   - Max slippage: 0.5%
   - Max pool utilization: 10%
   - Min confidence: 90%
+
+### 1e. **Aave V3 Flash Loan Provider** (`zero_capital_engine/aave_v3_flashloan.py`)
+- **Lowest Fee in DeFi**: 0.05% (5 bps)
+- Multi-asset flash loans in single transaction
+- **Supported Chains**: Ethereum, Arbitrum, Base, Optimism, Polygon, Avalanche, Scroll
+- **Pool Addresses**:
+  - Arbitrum: `0x794a61358D6845594F94dc1DB02A252b5b4814aD`
+  - Base: `0xA238Dd80C259a72e81d7e4664a9801593F98d1c5`
+- **API Endpoints**: `/api/v1/flashloan/aave/info`, `/api/v1/flashloan/aave/quote`, `/api/v1/flashloan/aave/tokens`, `/api/v1/flashloan/providers`
+- **Live Liquidity** (as of Dec 2025):
+  - Arbitrum: ~21,200 ETH available
+  - Base: ~31,600 ETH available
 - Automatic abort when conditions not met
 - Deterministic ordering and execution hash generation
 - **API Endpoint**: `/api/v1/flashloan/validate`

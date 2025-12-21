@@ -962,6 +962,135 @@ async def get_profit_vault_config():
         raise HTTPException(status_code=500, detail=f"Failed to get vault config: {str(e)}")
 
 
+@app.get("/api/v1/flashloan/aave/info")
+async def get_aave_flash_loan_info():
+    """
+    Get Aave V3 flash loan provider information.
+    
+    AAVE V3 FEATURES:
+    - 0.05% fee (5 bps) - lowest in DeFi
+    - Multi-asset flash loans in single transaction
+    - Available on 7+ chains
+    - High liquidity pools
+    """
+    try:
+        from zero_capital_engine.aave_v3_flashloan import aave_provider
+        return aave_provider.get_provider_info()
+    except Exception as e:
+        logging.error(f"Aave info error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get Aave info: {str(e)}")
+
+
+@app.get("/api/v1/flashloan/aave/quote")
+async def get_aave_flash_loan_quote(
+    chain_id: int = Query(42161, description="Chain ID (42161=Arbitrum, 8453=Base)"),
+    token: str = Query(..., description="Token symbol (WETH, USDC, etc)"),
+    amount: int = Query(..., description="Amount in wei/smallest unit")
+):
+    """
+    Get Aave V3 flash loan quote with fee calculation.
+    
+    Returns quote including:
+    - Fee amount (0.05%)
+    - Available liquidity
+    - Can execute status
+    """
+    try:
+        from zero_capital_engine.aave_v3_flashloan import aave_provider
+        quote = await aave_provider.get_flash_loan_quote(chain_id, token, amount)
+        return {
+            "chain_id": quote.chain_id,
+            "token": quote.token,
+            "token_address": quote.token_address,
+            "amount": quote.amount,
+            "fee_bps": quote.fee_bps,
+            "fee_percent": f"{quote.fee_bps / 100}%",
+            "fee_amount": quote.fee_amount,
+            "available_liquidity": quote.available_liquidity,
+            "pool_address": quote.pool_address,
+            "can_execute": quote.can_execute,
+            "reason": quote.reason
+        }
+    except Exception as e:
+        logging.error(f"Aave quote error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get quote: {str(e)}")
+
+
+@app.get("/api/v1/flashloan/aave/tokens/{chain_id}")
+async def get_aave_supported_tokens(chain_id: int):
+    """Get supported tokens for Aave flash loans on a specific chain."""
+    try:
+        from zero_capital_engine.aave_v3_flashloan import aave_provider
+        tokens = aave_provider.get_supported_tokens(chain_id)
+        pool = aave_provider.get_pool_address(chain_id)
+        return {
+            "chain_id": chain_id,
+            "pool_address": pool,
+            "supported_tokens": tokens,
+            "token_count": len(tokens)
+        }
+    except Exception as e:
+        logging.error(f"Aave tokens error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get tokens: {str(e)}")
+
+
+@app.get("/api/v1/flashloan/providers")
+async def get_flash_loan_providers():
+    """
+    Get all supported flash loan providers.
+    
+    SUPPORTED PROVIDERS:
+    - Aave V3: 0.05% fee, multi-asset, 7+ chains
+    - Balancer: 0% fee, single asset
+    - dYdX: 0% fee, limited assets
+    - Uniswap V3: 0.05% fee
+    """
+    try:
+        from zero_capital_engine.aave_v3_flashloan import aave_provider
+        
+        return {
+            "providers": [
+                {
+                    "name": "Aave V3",
+                    "fee_bps": 5,
+                    "fee_percent": "0.05%",
+                    "chains": [1, 42161, 8453, 10, 137, 43114, 534352],
+                    "features": ["Multi-asset", "High liquidity", "Battle-tested"],
+                    "status": "active"
+                },
+                {
+                    "name": "Balancer",
+                    "fee_bps": 0,
+                    "fee_percent": "0%",
+                    "chains": [1, 42161, 137, 10, 8453],
+                    "features": ["Zero fee", "Single asset"],
+                    "status": "active"
+                },
+                {
+                    "name": "dYdX",
+                    "fee_bps": 0,
+                    "fee_percent": "0%",
+                    "chains": [1],
+                    "features": ["Zero fee", "Limited assets"],
+                    "status": "active"
+                },
+                {
+                    "name": "Uniswap V3",
+                    "fee_bps": 5,
+                    "fee_percent": "0.05%",
+                    "chains": [1, 42161, 137, 10, 8453],
+                    "features": ["Flash swaps", "Deep liquidity"],
+                    "status": "active"
+                }
+            ],
+            "recommended": "Aave V3",
+            "reason": "Lowest fee (0.05%) with multi-asset support and highest liquidity"
+        }
+    except Exception as e:
+        logging.error(f"Providers error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get providers: {str(e)}")
+
+
 @app.get("/api/v1/bundle/status/{task_id}")
 async def get_bundle_status(task_id: str):
     """Get the status of a submitted bundle."""
