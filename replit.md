@@ -299,6 +299,34 @@ POST /api/v1/liquidations/predictor/update-price # Update token price
 
 ---
 
+### 6. Infura Gas API Integration
+Real-time gas price monitoring using Infura's dedicated Gas API.
+
+**API Endpoints:**
+```bash
+GET /api/v1/gas/prices              # Current gas prices (Ethereum default)
+GET /api/v1/gas/prices/{chain_id}   # Gas prices for specific chain
+GET /api/v1/gas/optimal             # Optimal gas for urgency level
+GET /api/v1/gas/acceptable          # Check if gas is within limits
+GET /api/v1/gas/trend               # Gas price trend analysis
+GET /api/v1/gas/statistics          # API usage statistics
+GET /api/v1/gas/chains              # Supported chains list
+GET /api/v1/gas/all-chains          # All chains gas prices
+```
+
+**Supported Chains:**
+- Ethereum (1), Optimism (10), Polygon (137), Arbitrum (42161)
+- Base (8453), Avalanche (43114), BSC (56)
+- Linea (59144), Scroll (534352), ZKsync (324)
+
+**Features:**
+- EIP-1559 priority fee estimation
+- Trend analysis (rising/falling/stable)
+- Circuit breaker integration for gas spike protection
+- Caching with 10-second TTL
+
+---
+
 ## 📡 API Endpoints Summary
 
 | Category | Endpoints | Description |
@@ -311,5 +339,6 @@ POST /api/v1/liquidations/predictor/update-price # Update token price
 | **Circuit Breaker** | 6 | Automatic safeguards |
 | **Mempool Integration** | 5 | Real pending tx data |
 | **Liquidation Predictor** | 5 | ML-based predictions |
-| **TOTAL** | **66+** | Full system coverage |
+| **Infura Gas API** | 8 | Real-time gas prices |
+| **TOTAL** | **74+** | Full system coverage |
 

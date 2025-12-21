@@ -1981,3 +1981,89 @@ async def update_token_price(token: str, price: float):
     """Update token price for trajectory prediction"""
     liquidation_predictor.update_price(token, price)
     return {"status": "updated", "token": token, "price": price}
+
+# ==================== INFURA GAS API ====================
+
+from infura_gas_api import infura_gas_api
+
+@app.get("/api/v1/gas/prices")
+async def get_gas_prices(chain_id: int = 1):
+    """Get current gas prices from Infura Gas API"""
+    return infura_gas_api.to_dict(chain_id)
+
+@app.get("/api/v1/gas/prices/{chain_id}")
+async def get_gas_prices_by_chain(chain_id: int):
+    """Get gas prices for a specific chain"""
+    prices = await infura_gas_api.get_gas_prices(chain_id)
+    if prices:
+        return infura_gas_api.to_dict(chain_id)
+    return {"error": "Failed to fetch gas prices", "chain_id": chain_id}
+
+@app.get("/api/v1/gas/optimal")
+async def get_optimal_gas(chain_id: int = 1, urgency: str = "medium"):
+    """Get optimal gas price for transaction"""
+    price = infura_gas_api.get_optimal_gas_price(chain_id, urgency)
+    return {
+        "chain_id": chain_id,
+        "urgency": urgency,
+        "recommended_gwei": price,
+        "source": "infura_gas_api"
+    }
+
+@app.get("/api/v1/gas/acceptable")
+async def check_gas_acceptable(chain_id: int = 1, max_gwei: float = 100):
+    """Check if current gas price is within acceptable limits"""
+    acceptable = infura_gas_api.is_gas_acceptable(chain_id, max_gwei)
+    prices = infura_gas_api.get_gas_price_sync(chain_id)
+    return {
+        "chain_id": chain_id,
+        "max_gwei": max_gwei,
+        "current_medium_gwei": prices.medium,
+        "acceptable": acceptable,
+        "recommendation": "proceed" if acceptable else "wait"
+    }
+
+@app.get("/api/v1/gas/trend")
+async def get_gas_trend(chain_id: int = 1, window: int = 10):
+    """Get gas price trend analysis"""
+    trend = infura_gas_api.get_gas_trend(chain_id, window)
+    return {
+        "chain_id": chain_id,
+        "trend": trend,
+        "window_size": window,
+        "recommendation": {
+            "rising": "Submit urgently or wait for drop",
+            "falling": "Good time to submit, prices decreasing",
+            "stable": "Normal conditions, proceed as planned"
+        }.get(trend, "Monitor closely")
+    }
+
+@app.get("/api/v1/gas/statistics")
+async def get_gas_api_statistics():
+    """Get Infura Gas API usage statistics"""
+    return infura_gas_api.get_statistics()
+
+@app.get("/api/v1/gas/chains")
+async def get_supported_gas_chains():
+    """Get list of supported chains for gas pricing"""
+    return {
+        "chains": [
+            {"chain_id": cid, "name": name}
+            for cid, name in infura_gas_api.supported_chains.items()
+        ],
+        "count": len(infura_gas_api.supported_chains)
+    }
+
+@app.get("/api/v1/gas/all-chains")
+async def get_all_chain_gas_prices():
+    """Get gas prices for all supported chains"""
+    results = {}
+    for chain_id in infura_gas_api.supported_chains.keys():
+        try:
+            results[chain_id] = infura_gas_api.to_dict(chain_id)
+        except Exception as e:
+            results[chain_id] = {"error": str(e)}
+    return {
+        "chains": results,
+        "timestamp": datetime.utcnow().isoformat()
+    }
