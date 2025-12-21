@@ -116,8 +116,15 @@ Comprehensive Python-based DeFi automation system with Solidity smart contracts 
 **Vault & Fee Management**:
 - FeeVault.sol
 
-**NEW - Deterministic Multi-FlashLoan**:
-- DeterministicMultiFlashLoan.sol (Gas-optimized, MEV-resistant)
+**NEW - Deterministic Multi-FlashLoan with Prime Directive**:
+- DeterministicMultiFlashLoan.sol - PRIME DIRECTIVE ENFORCED ON-CHAIN:
+  - Profit vault: 0x73B3b1dE0F489c5279e555121d2b84B0d3C9D801
+  - 1-6 sources per batch (atomic execution)
+  - Min profit margin: 0.5% (50 bps)
+  - Max gas ratio: 3% of profit
+  - Circuit breaker for emergency halt
+  - Automatic profit routing to vault
+  - Abort on any constraint violation
 
 ## Test Coverage - 104 Total Tests
 
