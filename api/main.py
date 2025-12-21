@@ -927,3 +927,99 @@ async def get_mev_guard_status():
     except Exception as e:
         logging.error(f"MEV guard status error: {e}")
         raise HTTPException(status_code=500, detail=f"MEV guard status failed: {str(e)}")
+
+
+# ============================================================================
+# MACHINE LEARNING ENDPOINTS
+# ============================================================================
+
+from adaptive_learning_core.flashloan_ml_adapter import (
+    FlashLoanMLAdapter, FlashLoanFeatures, get_ml_adapter
+)
+
+class MLEvaluationRequest(BaseModel):
+    loan_amount_usd: float
+    num_sources: int = 1
+    pool_liquidity_ratio: float = 0.5
+    gas_price_gwei: float = 30.0
+    expected_profit_pct: float
+    chain_id: int = 1
+    volatility_24h: float = 2.0
+    block_utilization: float = 0.5
+
+
+@app.post("/api/v1/ml/evaluate")
+async def ml_evaluate_opportunity(request: MLEvaluationRequest):
+    """
+    Evaluate flash loan opportunity using ML predictions.
+    
+    ADVISORY ONLY: ML predictions never override deterministic constraints.
+    The PRIME DIRECTIVE always takes precedence.
+    """
+    try:
+        adapter = get_ml_adapter()
+        await adapter.initialize()
+        
+        result = adapter.evaluate_opportunity(
+            loan_amount_usd=request.loan_amount_usd,
+            num_sources=request.num_sources,
+            pool_liquidity_ratio=request.pool_liquidity_ratio,
+            gas_price_gwei=request.gas_price_gwei,
+            expected_profit_pct=request.expected_profit_pct,
+            chain_id=request.chain_id,
+            volatility_24h=request.volatility_24h,
+            block_utilization=request.block_utilization
+        )
+        
+        return result
+        
+    except Exception as e:
+        logging.error(f"ML evaluation error: {e}")
+        raise HTTPException(status_code=500, detail=f"ML evaluation failed: {str(e)}")
+
+
+@app.get("/api/v1/ml/stats")
+async def get_ml_stats():
+    """Get ML adapter statistics."""
+    try:
+        adapter = get_ml_adapter()
+        return adapter.get_stats()
+        
+    except Exception as e:
+        logging.error(f"ML stats error: {e}")
+        raise HTTPException(status_code=500, detail=f"ML stats failed: {str(e)}")
+
+
+@app.get("/api/v1/ml/models")
+async def get_ml_models_status():
+    """Get status of ML models."""
+    try:
+        adapter = get_ml_adapter()
+        
+        return {
+            "models": {
+                "gas_prediction": {
+                    "type": "GradientBoostingRegressor",
+                    "trained": adapter.predictor.gas_model.is_trained,
+                    "purpose": "Predict gas costs for flash loan transactions"
+                },
+                "slippage_prediction": {
+                    "type": "RandomForestRegressor", 
+                    "trained": adapter.predictor.slippage_model.is_trained,
+                    "purpose": "Predict slippage for flash loan trades"
+                },
+                "profitability": {
+                    "type": "Ensemble",
+                    "trained": adapter.predictor.gas_model.is_trained and adapter.predictor.slippage_model.is_trained,
+                    "purpose": "Predict overall profitability combining gas + slippage"
+                }
+            },
+            "learning_mode": "continuous",
+            "retrain_interval": 25,
+            "advisory_only": True,
+            "prime_directive_enforced": True
+        }
+        
+    except Exception as e:
+        logging.error(f"ML models status error: {e}")
+        raise HTTPException(status_code=500, detail=f"ML models status failed: {str(e)}")
