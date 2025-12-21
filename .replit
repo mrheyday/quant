@@ -69,6 +69,8 @@ BASE_MAINNET_RPC = "https://lb.drpc.live/base/At6wv_98sU0It0q2BTEcy9hAFSwe3h8R8J
 BASE_MAINNET_CHAIN_ID = "8453"
 AVALANCHE_MAINNET_RPC = "https://lb.drpc.live/avalanche/At6wv_98sU0It0q2BTEcy9hAFSwe3h8R8JERhhdoDp16"
 AVALANCHE_MAINNET_CHAIN_ID = "43114"
+GNOSIS_MAINNET_RPC = "https://lb.drpc.live/gnosis/At6wv_98sU0It0q2BTEcy9hAFSwe3h8R8JERhhdoDp16"
+GNOSIS_MAINNET_CHAIN_ID = "100"
 
 [[ports]]
 localPort = 5000
