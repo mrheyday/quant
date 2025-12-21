@@ -1779,3 +1779,205 @@ async def stop_mempool_monitor():
 # ERC-4337 Bundler endpoints (added layer for account abstraction)
 from api.erc4337_endpoints import router as erc4337_router
 app.include_router(erc4337_router)
+
+# ==================== MEV PROTECTION GUARD ====================
+
+from mev_protection_guard import mev_protection_guard, RelayerType
+
+@app.get("/api/v1/protection/status")
+async def get_protection_status():
+    """Get MEV protection guard status"""
+    return mev_protection_guard.get_status()
+
+@app.get("/api/v1/protection/audit")
+async def get_protection_audit(limit: int = 100):
+    """Get transaction audit log"""
+    return {
+        "audit_log": mev_protection_guard.get_audit_log(limit=limit),
+        "statistics": mev_protection_guard.get_status()["statistics"]
+    }
+
+@app.post("/api/v1/protection/validate")
+async def validate_transaction(tx_data: dict, relayer: str = "gelato", source: str = "api"):
+    """Validate a transaction before submission"""
+    relayer_type = RelayerType(relayer) if relayer in [r.value for r in RelayerType] else RelayerType.BLOCKED
+    result = mev_protection_guard.validate_transaction(tx_data, relayer_type, source)
+    return result
+
+@app.post("/api/v1/protection/block")
+async def block_public_mempool(tx_data: dict, source: str = "api"):
+    """Block any attempt to send to public mempool"""
+    return mev_protection_guard.block_public_mempool(tx_data, source)
+
+# ==================== MEV ANALYTICS DASHBOARD ====================
+
+from mev_analytics import mev_analytics, MEVType, RelayerName
+
+@app.get("/api/v1/analytics/summary")
+async def get_analytics_summary():
+    """Get MEV analytics summary"""
+    return mev_analytics.get_summary()
+
+@app.get("/api/v1/analytics/by-relayer")
+async def get_analytics_by_relayer():
+    """Get analytics breakdown by relayer"""
+    return mev_analytics.get_relayer_stats()
+
+@app.get("/api/v1/analytics/by-type")
+async def get_analytics_by_type():
+    """Get analytics breakdown by MEV type"""
+    return mev_analytics.get_type_stats()
+
+@app.get("/api/v1/analytics/by-chain")
+async def get_analytics_by_chain():
+    """Get analytics breakdown by blockchain"""
+    return mev_analytics.get_chain_stats()
+
+@app.get("/api/v1/analytics/time-series")
+async def get_analytics_time_series(period: str = "hourly"):
+    """Get time-series profit data (hourly or daily)"""
+    return mev_analytics.get_time_series(period=period)
+
+@app.get("/api/v1/analytics/executions")
+async def get_recent_executions(limit: int = 50):
+    """Get recent MEV executions"""
+    return mev_analytics.get_recent_executions(limit=limit)
+
+# ==================== CIRCUIT BREAKER SYSTEM ====================
+
+from circuit_breaker import circuit_breaker
+
+@app.get("/api/v1/circuit-breaker/status")
+async def get_circuit_breaker_status():
+    """Get circuit breaker status"""
+    return circuit_breaker.get_status()
+
+@app.get("/api/v1/circuit-breaker/history")
+async def get_circuit_breaker_history(limit: int = 50):
+    """Get circuit breaker trip history"""
+    return {
+        "trips": circuit_breaker.get_trip_history(limit=limit),
+        "total_trips": circuit_breaker.total_trips
+    }
+
+@app.post("/api/v1/circuit-breaker/check")
+async def check_circuit_breaker(checks: dict):
+    """Check conditions and trip if necessary"""
+    return circuit_breaker.check_and_trip(checks)
+
+@app.post("/api/v1/circuit-breaker/trip")
+async def manual_trip_circuit_breaker(reason: str = "Manual trigger"):
+    """Manually trip the circuit breaker"""
+    return circuit_breaker.manual_trip(reason)
+
+@app.post("/api/v1/circuit-breaker/reset")
+async def reset_circuit_breaker():
+    """Manually reset the circuit breaker"""
+    return circuit_breaker.manual_reset()
+
+@app.patch("/api/v1/circuit-breaker/thresholds")
+async def update_circuit_breaker_thresholds(
+    volatility: float = None,
+    oracle_delay: int = None,
+    max_gas: float = None,
+    max_slippage: float = None
+):
+    """Update circuit breaker thresholds"""
+    circuit_breaker.update_thresholds(volatility, oracle_delay, max_gas, max_slippage)
+    return circuit_breaker.get_status()
+
+# ==================== REAL MEMPOOL INTEGRATION ====================
+
+from real_mempool_integration import real_mempool
+
+@app.get("/api/v1/mempool/integration/status")
+async def get_mempool_integration_status():
+    """Get real mempool integration status"""
+    return real_mempool.get_status()
+
+@app.post("/api/v1/mempool/integration/connect")
+async def connect_mempool_integration():
+    """Connect to mempool provider (Alchemy/Infura)"""
+    connected = await real_mempool.connect()
+    return {"connected": connected, "provider": real_mempool.active_provider.value}
+
+@app.get("/api/v1/mempool/integration/pending")
+async def get_pending_transactions(chain_id: int = 1, min_value: float = 0.1):
+    """Get pending transactions from mempool"""
+    txs = await real_mempool.get_pending_transactions(chain_id)
+    candidates = real_mempool.filter_mev_candidates(txs, min_value_eth=min_value)
+    return {
+        "total_pending": len(txs),
+        "mev_candidates": len(candidates),
+        "candidates": [
+            {
+                "hash": tx.hash,
+                "from": tx.from_address,
+                "to": tx.to_address,
+                "value_eth": tx.estimated_value_eth,
+                "is_swap": tx.is_swap,
+                "is_liquidation": tx.is_liquidation,
+                "method_id": tx.method_id
+            }
+            for tx in candidates[:20]
+        ]
+    }
+
+@app.get("/api/v1/mempool/integration/swaps")
+async def get_swap_opportunities():
+    """Get detected swap opportunities"""
+    return real_mempool.get_swap_opportunities()
+
+@app.get("/api/v1/mempool/integration/liquidations")
+async def get_liquidation_opportunities_from_mempool():
+    """Get detected liquidation opportunities from mempool"""
+    return real_mempool.get_liquidation_opportunities()
+
+# ==================== LIQUIDATION PREDICTOR ====================
+
+from liquidation_predictor import liquidation_predictor
+
+@app.get("/api/v1/liquidations/predictor/status")
+async def get_liquidation_predictor_status():
+    """Get liquidation predictor status"""
+    return liquidation_predictor.get_status()
+
+@app.get("/api/v1/liquidations/predictor/high-risk")
+async def get_high_risk_positions(min_probability: float = 0.5):
+    """Get positions with high liquidation risk"""
+    return liquidation_predictor.get_high_risk_positions(min_probability=min_probability)
+
+@app.get("/api/v1/liquidations/predictor/profitable")
+async def get_profitable_liquidations(min_profit: float = 100.0):
+    """Get profitable liquidation opportunities"""
+    return liquidation_predictor.get_profitable_opportunities(min_profit=min_profit)
+
+@app.post("/api/v1/liquidations/predictor/predict")
+async def predict_liquidations(time_horizon: int = 300):
+    """Predict upcoming liquidations within time horizon (seconds)"""
+    predictions = liquidation_predictor.predict_liquidations(time_horizon_seconds=time_horizon)
+    return {
+        "predictions": [
+            {
+                "address": p.position_address,
+                "protocol": p.protocol,
+                "current_health": p.current_health,
+                "predicted_health": p.predicted_health,
+                "probability": p.liquidation_probability,
+                "time_seconds": p.time_to_liquidation_seconds,
+                "profit_usd": p.estimated_profit_usd,
+                "confidence": p.confidence_score,
+                "risk_level": p.risk_level,
+                "recommendation": p.recommendation
+            }
+            for p in predictions
+        ],
+        "count": len(predictions),
+        "time_horizon_seconds": time_horizon
+    }
+
+@app.post("/api/v1/liquidations/predictor/update-price")
+async def update_token_price(token: str, price: float):
+    """Update token price for trajectory prediction"""
+    liquidation_predictor.update_price(token, price)
+    return {"status": "updated", "token": token, "price": price}

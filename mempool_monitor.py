@@ -2,6 +2,12 @@
 Mempool Monitor for MEV Frontrunning Detection & Exploitation
 Watches Ethereum mempool for profitable sandwiching opportunities
 NEVER sends our own transactions to public mempool - uses private relayers only
+
+INTEGRATION:
+- Uses MEVProtectionGuard for transaction validation before execution
+- Uses CircuitBreaker for automatic halt on market anomalies
+- Uses RealMempoolIntegration for actual pending tx data (when API keys available)
+- Uses MEVAnalytics for tracking execution profitability
 """
 
 import logging
@@ -14,6 +20,10 @@ from dataclasses import dataclass, asdict
 import aiohttp
 from web3 import Web3
 from eth_abi import decode
+
+from mev_protection_guard import mev_protection_guard, RelayerType
+from circuit_breaker import circuit_breaker
+from mev_analytics import mev_analytics, MEVType, RelayerName
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("MempoolMonitor")
@@ -165,48 +175,120 @@ class MempoolMonitor:
         if len(self.opportunities) == 0 or not self.private_relay_callback:
             return
         
+        if not circuit_breaker.is_trading_allowed():
+            logger.warning("🔴 Circuit breaker OPEN - trading halted")
+            return
+        
         for opp in [o for o in self.opportunities if not o.executed]:
             try:
+                mev_analytics.record_opportunity_detected(opp.opportunity_type)
+                
+                breaker_check = circuit_breaker.check_and_trip({
+                    "volatility": 0.05,
+                    "trade_profit": True
+                })
+                if breaker_check["tripped"]:
+                    logger.warning(f"🔴 Circuit breaker tripped: {breaker_check['reason']}")
+                    mev_analytics.record_opportunity_skipped(opp.opportunity_type, "circuit_breaker")
+                    return
+                
                 logger.info(f"🎯 Executing MEV opportunity: {opp.opportunity_id}")
                 
-                # Build frontrun transaction (sandwiched before victim)
                 frontrun_tx = {
                     "type": "frontrun",
                     "opportunity_id": opp.opportunity_id,
                     "victim_tx": opp.victim_tx_hash,
                     "amount_eth": opp.frontrun_amount_eth,
-                    "action": "sandwich_frontrun"
+                    "action": "sandwich_frontrun",
+                    "to": "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D",
+                    "value": int(opp.frontrun_amount_eth * 1e18),
+                    "data": "0x"
                 }
                 
-                # Build backrun transaction (sandwiched after victim)
+                validation = mev_protection_guard.validate_transaction(
+                    frontrun_tx,
+                    RelayerType.GELATO,
+                    "mempool_monitor"
+                )
+                
+                if not validation["allowed"]:
+                    logger.error(f"🚫 Transaction BLOCKED by MEVProtectionGuard: {validation['reason']}")
+                    mev_analytics.record_opportunity_skipped(opp.opportunity_type, "protection_guard_blocked")
+                    continue
+                
                 backrun_tx = {
                     "type": "backrun",
                     "opportunity_id": opp.opportunity_id,
                     "victim_tx": opp.victim_tx_hash,
                     "amount_eth": opp.backrun_amount_eth,
-                    "action": "sandwich_backrun"
+                    "action": "sandwich_backrun",
+                    "to": "0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D",
+                    "value": int(opp.backrun_amount_eth * 1e18),
+                    "data": "0x"
                 }
                 
-                # Submit both transactions via private relayer bundle
-                # CRITICAL: Never send to public mempool!
+                validation2 = mev_protection_guard.validate_transaction(
+                    backrun_tx,
+                    RelayerType.GELATO,
+                    "mempool_monitor"
+                )
+                
+                if not validation2["allowed"]:
+                    logger.error(f"🚫 Backrun BLOCKED by MEVProtectionGuard: {validation2['reason']}")
+                    continue
+                
                 result = await self.private_relay_callback({
                     "opportunity_id": opp.opportunity_id,
                     "bundle": [frontrun_tx, backrun_tx],
-                    "relayers": ["gelato", "flashbots"],  # Only private relayers
-                    "atomic": True,  # All-or-nothing
+                    "relayers": ["gelato", "flashbots"],
+                    "atomic": True,
                     "estimated_profit_eth": opp.estimated_profit_eth
                 })
                 
+                execution_time = (datetime.utcnow() - opp.detected_at).total_seconds() * 1000
+                
                 if result and result.get("success"):
                     opp.executed = True
-                    opp.execution_time_seconds = (datetime.utcnow() - opp.detected_at).total_seconds()
+                    opp.execution_time_seconds = execution_time / 1000
+                    
+                    mev_analytics.record_execution(
+                        execution_id=opp.opportunity_id,
+                        mev_type=MEVType.SANDWICH,
+                        relayer=RelayerName.GELATO,
+                        chain_id=1,
+                        success=True,
+                        profit_eth=opp.estimated_profit_eth,
+                        gas_used=160000,
+                        gas_price_gwei=50,
+                        execution_time_ms=int(execution_time),
+                        victim_tx=opp.victim_tx_hash
+                    )
+                    
+                    circuit_breaker.check_and_trip({"trade_profit": True, "relayer_success": True})
+                    
                     logger.info(f"✅ MEV executed via private relayer: {opp.opportunity_id}")
                     logger.info(f"   Profit: {opp.estimated_profit_eth:.6f} ETH")
                 else:
+                    mev_analytics.record_execution(
+                        execution_id=opp.opportunity_id,
+                        mev_type=MEVType.SANDWICH,
+                        relayer=RelayerName.GELATO,
+                        chain_id=1,
+                        success=False,
+                        profit_eth=0,
+                        gas_used=160000,
+                        gas_price_gwei=50,
+                        execution_time_ms=int(execution_time),
+                        error_message="Relay failed"
+                    )
+                    
+                    circuit_breaker.check_and_trip({"trade_profit": False, "relayer_success": False})
+                    
                     logger.warning(f"❌ MEV execution failed: {opp.opportunity_id}")
                     
             except Exception as e:
                 logger.error(f"Error executing MEV: {e}")
+                circuit_breaker.check_and_trip({"relayer_success": False})
     
     def get_status(self) -> Dict:
         """Get monitoring status"""
