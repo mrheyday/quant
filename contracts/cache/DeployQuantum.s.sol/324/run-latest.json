@@ -1,0 +1,43 @@
+{
+  "transactions": [
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    },
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    },
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    },
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    },
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    },
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    },
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    },
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    },
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    },
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    },
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    },
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    },
+    {
+      "rpc": "https://mainnet.era.zksync.io"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "transactions": [
+    {
+      "rpc": "https://rpc.linea.build"
+    },
+    {
+      "rpc": "https://rpc.linea.build"
+    },
+    {
+      "rpc": "https://rpc.linea.build"
+    },
+    {
+      "rpc": "https://rpc.linea.build"
+    },
+    {
+      "rpc": "https://rpc.linea.build"
+    },
+    {
+      "rpc": "https://rpc.linea.build"
+    },
+    {
+      "rpc": "https://rpc.linea.build"
+    },
+    {
+      "rpc": "https://rpc.linea.build"
+    },
+    {
+      "rpc": "https://rpc.linea.build"
+    },
+    {
+      "rpc": "https://rpc.linea.build"
+    },
+    {
+      "rpc": "https://rpc.linea.build"
+    },
+    {
+      "rpc": "https://rpc.linea.build"
+    },
+    {
+      "rpc": "https://rpc.linea.build"
+    }
+  ]
+}
