@@ -124,6 +124,9 @@ contract DeterministicMultiFlashLoan is Ownable, ReentrancyGuard {
     error SlippageExceeded();
     error GasRatioExceeded();
     error DirectiveViolation(string reason);
+    error MEVProtectionViolation();
+    error SandwichDetected();
+    error FrontRunDetected();
 
     // ==================== MODIFIERS ====================
 

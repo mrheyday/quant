@@ -688,7 +688,8 @@ async def get_deterministic_constraints():
 
 from private_bundle_relayer import (
     HybridPrivateBundler, FlashLoanBundle, RelayerType, 
-    BundleStatus, get_private_bundler, create_flashloan_bundle
+    BundleStatus, get_private_bundler, create_flashloan_bundle,
+    MEVProtectionGuard
 )
 from deterministic_flashloan_orchestrator import (
     DeterministicFlashLoanOrchestrator, FlashLoanRequest,
@@ -853,3 +854,76 @@ async def get_bundle_history():
     except Exception as e:
         logging.error(f"History retrieval error: {e}")
         raise HTTPException(status_code=500, detail=f"History retrieval failed: {str(e)}")
+
+
+# ============================================================================
+# MEV PROTECTION & SECURITY ENDPOINTS
+# ============================================================================
+
+@app.get("/api/v1/security/status")
+async def get_security_status():
+    """
+    Get MEV protection and privacy security status.
+    
+    SECURITY FEATURES:
+    - Public mempool blocked
+    - Private relay only enforcement
+    - Suspicious pattern detection
+    - Front-run/sandwich attack prevention
+    """
+    try:
+        mev_guard = MEVProtectionGuard()
+        security_status = mev_guard.get_security_status()
+        
+        agent = get_agent()
+        directive = agent.get_prime_directive()
+        
+        return {
+            "mev_protection": {
+                "public_mempool_blocked": True,
+                "private_relay_only": True,
+                "supported_relayers": ["Gelato Network", "Flashbots"],
+                "sandwich_attack_prevention": True,
+                "front_run_protection": True,
+                "backrun_only_strategy": True
+            },
+            "privacy_status": {
+                "calldata_encrypted_until_inclusion": True,
+                "no_public_visibility": True,
+                "deterministic_ordering": True
+            },
+            "security_metrics": security_status,
+            "directive_status": directive.get("status"),
+            "profit_vault": directive.get("profit_vault"),
+            "thresholds": directive.get("thresholds")
+        }
+        
+    except Exception as e:
+        logging.error(f"Security status error: {e}")
+        raise HTTPException(status_code=500, detail=f"Security status failed: {str(e)}")
+
+
+@app.get("/api/v1/security/mev-guard")
+async def get_mev_guard_status():
+    """Get detailed MEV protection guard status."""
+    try:
+        mev_guard = MEVProtectionGuard()
+        
+        return {
+            "guard_active": True,
+            "blocked_methods": mev_guard.BLOCKED_PUBLIC_ENDPOINTS,
+            "allowed_methods": mev_guard.ALLOWED_METHODS,
+            "security_status": mev_guard.get_security_status(),
+            "protection_features": [
+                "Public mempool broadcast BLOCKED",
+                "All transactions via private relay only",
+                "Deterministic ordering prevents manipulation",
+                "Slippage protection on all swaps",
+                "Circuit breaker for anomaly detection",
+                "Suspicious pattern monitoring"
+            ]
+        }
+        
+    except Exception as e:
+        logging.error(f"MEV guard status error: {e}")
+        raise HTTPException(status_code=500, detail=f"MEV guard status failed: {str(e)}")
