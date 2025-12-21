@@ -28,7 +28,7 @@ CHAINLINK_FEEDS = {
     },
     42161: {
         "ETH/USD": "0x639Fe6ab55C921f74e7fac1ee960C0B6293ba612",
-        "BTC/USD": "0x6ce185860a4963106506C203335A2910fa59A6C8",
+        "BTC/USD": "0x6ce185860a4963106506C203335A2910413708e9",
         "USDC/USD": "0x50834F3163758fcC1Df9973b6e91f0F0F0434aD3",
         "ARB/USD": "0xb2A824043730FE05F3DA2efaFa1CBbe83fa548D6",
         "LINK/USD": "0x86E53CF1B870786351Da77A57575e79CB55812CB",
@@ -441,7 +441,7 @@ class RealDataProvider:
     async def get_coingecko_batch(self, tokens: List[str]) -> Dict[str, float]:
         """Get multiple token prices from CoinGecko in one call."""
         try:
-            coin_ids = [COINGECKO_IDS.get(t.upper()) for t in tokens if t.upper() in COINGECKO_IDS]
+            coin_ids = [COINGECKO_IDS[t.upper()] for t in tokens if t.upper() in COINGECKO_IDS]
             if not coin_ids:
                 return {}
             
