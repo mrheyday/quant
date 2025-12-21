@@ -61,6 +61,8 @@ POLYGON_MAINNET_RPC = "https://lb.drpc.live/polygon/At6wv_98sU0It0q2BTEcy9hAFSwe
 POLYGON_MAINNET_CHAIN_ID = "137"
 ARBITRUM_MAINNET_RPC = "https://lb.drpc.live/arbitrum/At6wv_98sU0It0q2BTEcy9hAFSwe3h8R8JERhhdoDp16"
 ARBITRUM_MAINNET_CHAIN_ID = "42161"
+OPTIMISM_MAINNET_RPC = "https://lb.drpc.live/optimism/At6wv_98sU0It0q2BTEcy9hAFSwe3h8R8JERhhdoDp16"
+OPTIMISM_MAINNET_CHAIN_ID = "10"
 
 [[ports]]
 localPort = 5000
