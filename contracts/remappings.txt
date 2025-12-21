@@ -1,0 +1,5 @@
+./guards/=src/guards/
+./interpreter/=src/interpreter/
+./adapters/=src/adapters/
+./parser/=src/parser/
+./meta/=src/meta/
