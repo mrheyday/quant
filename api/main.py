@@ -6,6 +6,7 @@ Includes AI-powered deterministic trade validation.
 
 import os
 import logging
+import asyncio
 from datetime import datetime, timedelta
 from typing import List, Optional, Dict
 from decimal import Decimal
@@ -1696,6 +1697,84 @@ async def get_swap_quote(
         return {"error": "Could not get quote"}
     except Exception as e:
         return {"error": str(e)}
+
+# ==================== MEMPOOL MONITOR - MEV FRONTRUNNING ====================
+
+from mempool_monitor import get_mempool_monitor
+
+# Initialize mempool monitor with private relay callback
+async def mev_relay_callback(bundle_data):
+    """Execute MEV opportunity via private relayers (NEVER public mempool)"""
+    try:
+        bundler = get_private_bundler()
+        results = await bundler.submit_bundle(
+            bundle_data,
+            prefer_relayer=None  # Private relayer only (gelato/flashbots)
+        )
+        return {"success": len(results) > 0, "results": results}
+    except Exception as e:
+        logging.error(f"MEV relay error: {e}")
+        return {"success": False, "error": str(e)}
+
+
+@app.on_event("startup")
+async def startup_mempool_monitor():
+    """Start mempool monitor on app startup"""
+    try:
+        monitor = get_mempool_monitor(private_relay_callback=mev_relay_callback)
+        asyncio.create_task(monitor.start_monitoring())
+        logging.info("✅ Mempool monitor initialized")
+    except Exception as e:
+        logging.warning(f"Mempool monitor init: {e}")
+
+
+@app.get("/api/v1/mempool/monitor")
+async def get_mempool_status():
+    """Get mempool monitoring status and recent opportunities"""
+    try:
+        monitor = get_mempool_monitor()
+        return monitor.get_status()
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@app.get("/api/v1/mempool/opportunities")
+async def get_mev_opportunities(executed_only: bool = False):
+    """Get detected MEV opportunities (frontrunning candidates)"""
+    try:
+        monitor = get_mempool_monitor()
+        return {
+            "opportunities": monitor.get_opportunities(executed_only=executed_only),
+            "count": len(monitor.opportunities),
+            "executed_count": sum(1 for o in monitor.opportunities if o.executed),
+            "total_profit_eth": sum(o.estimated_profit_eth for o in monitor.opportunities),
+            "timestamp": datetime.utcnow().isoformat()
+        }
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@app.post("/api/v1/mempool/start")
+async def start_mempool_monitor():
+    """Start mempool monitoring"""
+    try:
+        monitor = get_mempool_monitor(private_relay_callback=mev_relay_callback)
+        await monitor.start_monitoring()
+        return {"status": "monitoring started", "monitoring": monitor.monitoring}
+    except Exception as e:
+        return {"error": str(e)}
+
+
+@app.post("/api/v1/mempool/stop")
+async def stop_mempool_monitor():
+    """Stop mempool monitoring"""
+    try:
+        monitor = get_mempool_monitor()
+        await monitor.stop_monitoring()
+        return {"status": "monitoring stopped", "monitoring": monitor.monitoring}
+    except Exception as e:
+        return {"error": str(e)}
+
 
 # ERC-4337 Bundler endpoints (added layer for account abstraction)
 from api.erc4337_endpoints import router as erc4337_router
