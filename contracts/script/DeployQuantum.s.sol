@@ -16,7 +16,18 @@ contract DeployQuantumSystem is Script {
     address constant PROFIT_VAULT = 0x73B3b1dE0F489c5279e555121d2b84B0d3C9D801;
     
     function run() external {
-        uint256 deployerPrivateKey = vm.envUint("PRIVATE_KEY");
+        // Handle private key with or without 0x prefix
+        string memory pkStr = vm.envString("PRIVATE_KEY");
+        bytes memory pkBytes = bytes(pkStr);
+        uint256 deployerPrivateKey;
+        
+        // Check if it has 0x prefix
+        if (pkBytes.length >= 2 && pkBytes[0] == "0" && pkBytes[1] == "x") {
+            deployerPrivateKey = vm.envUint("PRIVATE_KEY");
+        } else {
+            // Add 0x prefix
+            deployerPrivateKey = vm.parseUint(string.concat("0x", pkStr));
+        }
         
         vm.startBroadcast(deployerPrivateKey);
 
@@ -46,8 +57,10 @@ contract DeployQuantumSystem is Script {
         DeterministicMultiFlashLoan deterministicFlashLoan = new DeterministicMultiFlashLoan(PROFIT_VAULT);
         console.log("DeterministicMultiFlashLoan deployed at:", address(deterministicFlashLoan));
         
-        // Deploy ORCH-H ASP Registry
-        ORCHH_ASPRegistry aspRegistry = new ORCHH_ASPRegistry(msg.sender, address(0));
+        // Deploy ORCH-H ASP Registry (use deployer as both admin and temporary executor)
+        // Executor will be updated after ORCHH_Executor is deployed
+        address deployer = vm.addr(deployerPrivateKey);
+        ORCHH_ASPRegistry aspRegistry = new ORCHH_ASPRegistry(deployer, deployer);
         console.log("ORCHH_ASPRegistry deployed at:", address(aspRegistry));
         
         // Deploy ORCH-H Executor with profit vault and ASP registry
