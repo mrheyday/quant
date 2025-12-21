@@ -2187,3 +2187,128 @@ async def get_optimal_flash_loan(chain_id: int, asset: str, amount: float):
         ],
         "recommendation": "zero_fee" if best.fee_bps == 0 else "lowest_available"
     }
+
+# ==================== DEX / LIQUIDITY POOL REGISTRY (CHAIN-AWARE) ====================
+
+from intelligence_supremacy.chain_dex_registry import chain_dex_registry
+
+@app.get("/api/v1/dex/chain/{chain_id}")
+async def get_chain_dexes(chain_id: int):
+    """Get all DEXes for a specific chain with router contracts"""
+    return chain_dex_registry.get_chain_summary(chain_id)
+
+@app.get("/api/v1/dex/chain/{chain_id}/asset/{asset}")
+async def get_dexes_for_asset(chain_id: int, asset: str):
+    """Get all DEXes that support a specific asset"""
+    dexes = chain_dex_registry.get_dexes_for_asset(chain_id, asset)
+    return {
+        "chain_id": chain_id,
+        "asset": asset.upper(),
+        "dexes": [
+            {
+                "name": d.dex_name,
+                "type": d.dex_type,
+                "router_address": d.router_address,
+                "factory_address": d.factory_address,
+                "tvl_usd": d.tvl_usd
+            }
+            for d in sorted(dexes, key=lambda x: x.tvl_usd, reverse=True)
+        ],
+        "count": len(dexes)
+    }
+
+@app.get("/api/v1/dex/chain/{chain_id}/v3")
+async def get_v3_dexes(chain_id: int):
+    """Get Uniswap V3 style DEXes for a chain"""
+    dexes = chain_dex_registry.get_v3_dexes(chain_id)
+    return {
+        "chain_id": chain_id,
+        "v3_dexes": [
+            {
+                "name": d.dex_name,
+                "router_address": d.router_address,
+                "quoter_address": d.quoter_address,
+                "factory_address": d.factory_address,
+                "fee_tiers": d.fee_tiers,
+                "tvl_usd": d.tvl_usd
+            }
+            for d in dexes
+        ],
+        "count": len(dexes)
+    }
+
+@app.get("/api/v1/dex/chain/{chain_id}/v2")
+async def get_v2_dexes(chain_id: int):
+    """Get Uniswap V2 style DEXes for a chain"""
+    dexes = chain_dex_registry.get_v2_dexes(chain_id)
+    return {
+        "chain_id": chain_id,
+        "v2_dexes": [
+            {
+                "name": d.dex_name,
+                "router_address": d.router_address,
+                "factory_address": d.factory_address,
+                "tvl_usd": d.tvl_usd
+            }
+            for d in dexes
+        ],
+        "count": len(dexes)
+    }
+
+@app.get("/api/v1/dex/chain/{chain_id}/arbitrage/{asset}")
+async def get_arbitrage_routes(chain_id: int, asset: str):
+    """Get potential arbitrage routes between DEXes for an asset"""
+    routes = chain_dex_registry.get_arbitrage_routes(chain_id, asset)
+    return {
+        "chain_id": chain_id,
+        "asset": asset.upper(),
+        "routes": routes,
+        "route_count": len(routes)
+    }
+
+@app.get("/api/v1/dex/chains")
+async def get_supported_dex_chains():
+    """Get all chains with DEX support"""
+    chains = chain_dex_registry.get_all_supported_chains()
+    summaries = []
+    for chain_id in chains:
+        summary = chain_dex_registry.get_chain_summary(chain_id)
+        summaries.append({
+            "chain_id": chain_id,
+            "chain_name": summary.get("chain_name", "Unknown"),
+            "dex_count": summary.get("total_dexes", 0),
+            "v3_dexes": summary.get("v3_dexes", 0),
+            "v2_dexes": summary.get("v2_dexes", 0),
+            "total_tvl_usd": summary.get("total_tvl_usd", 0)
+        })
+    
+    return {
+        "chains": summaries,
+        "total_chains": len(chains)
+    }
+
+@app.get("/api/v1/dex/summary")
+async def get_dex_summary():
+    """Get global DEX capability summary"""
+    return chain_dex_registry.get_global_summary()
+
+@app.get("/api/v1/dex/{chain_id}/{dex_name}")
+async def get_specific_dex(chain_id: int, dex_name: str):
+    """Get specific DEX details on a chain"""
+    dex = chain_dex_registry.get_dex_by_name(chain_id, dex_name)
+    if not dex:
+        return {"error": f"DEX '{dex_name}' not found on chain {chain_id}"}
+    
+    return {
+        "chain_id": chain_id,
+        "chain_name": dex.chain_name,
+        "dex_name": dex.dex_name,
+        "type": dex.dex_type,
+        "router_address": dex.router_address,
+        "factory_address": dex.factory_address,
+        "quoter_address": dex.quoter_address if dex.quoter_address else None,
+        "fee_tiers": dex.fee_tiers,
+        "supported_assets": dex.supported_assets,
+        "tvl_usd": dex.tvl_usd,
+        "notes": dex.notes
+    }
