@@ -1125,3 +1125,81 @@ async def get_vault_balance():
             "error": str(e),
             "note": "Check vault balance manually on block explorer"
         }
+
+
+# ==================== REAL DATA PROVIDER ====================
+
+@app.get("/api/v1/data/health")
+async def get_data_health():
+    """Check RPC connection health across all chains."""
+    try:
+        from intelligence_supremacy.real_data_provider import data_provider
+        return await data_provider.health_check()
+    except Exception as e:
+        logging.error(f"Data health check error: {e}")
+        return {"error": str(e)}
+
+
+@app.get("/api/v1/data/prices/{token}")
+async def get_token_prices(token: str):
+    """Get token prices across all chains."""
+    try:
+        from intelligence_supremacy.real_data_provider import data_provider
+        prices = await data_provider.get_prices_across_chains(token.upper())
+        return {
+            "token": token.upper(),
+            "prices": prices,
+            "timestamp": datetime.utcnow().isoformat()
+        }
+    except Exception as e:
+        logging.error(f"Price fetch error: {e}")
+        return {"error": str(e)}
+
+
+@app.get("/api/v1/data/arbitrage")
+async def find_arbitrage_opportunities(token: str = "ETH"):
+    """Find cross-chain arbitrage opportunities."""
+    try:
+        from intelligence_supremacy.real_data_provider import data_provider
+        opportunities = await data_provider.find_cross_chain_arbitrage(token.upper())
+        return {
+            "token": token.upper(),
+            "opportunities": [
+                {
+                    "buy_chain": o.buy_chain,
+                    "sell_chain": o.sell_chain,
+                    "spread_bps": o.spread_bps,
+                    "estimated_profit_usd": o.estimated_profit_usd,
+                }
+                for o in opportunities
+            ],
+            "count": len(opportunities),
+            "timestamp": datetime.utcnow().isoformat()
+        }
+    except Exception as e:
+        logging.error(f"Arbitrage scan error: {e}")
+        return {"error": str(e)}
+
+
+@app.get("/api/v1/data/gas")
+async def get_gas_prices():
+    """Get gas prices across all chains."""
+    try:
+        from intelligence_supremacy.real_data_provider import data_provider, CHAIN_RPCS
+        
+        gas_prices = {}
+        for chain_id in CHAIN_RPCS.keys():
+            price = await data_provider.get_gas_price(chain_id)
+            if price:
+                gas_prices[chain_id] = {
+                    "wei": price,
+                    "gwei": price / 1e9
+                }
+        
+        return {
+            "gas_prices": gas_prices,
+            "timestamp": datetime.utcnow().isoformat()
+        }
+    except Exception as e:
+        logging.error(f"Gas price error: {e}")
+        return {"error": str(e)}
