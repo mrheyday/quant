@@ -73,6 +73,8 @@ GNOSIS_MAINNET_RPC = "https://lb.drpc.live/gnosis/At6wv_98sU0It0q2BTEcy9hAFSwe3h
 GNOSIS_MAINNET_CHAIN_ID = "100"
 CRONOS_MAINNET_RPC = "https://lb.drpc.live/cronos/At6wv_98sU0It0q2BTEcy9hAFSwe3h8R8JERhhdoDp16"
 CRONOS_MAINNET_CHAIN_ID = "25"
+HYPERLIQUID_MAINNET_RPC = "https://lb.drpc.live/hyperliquid/At6wv_98sU0It0q2BTEcy9hAFSwe3h8R8JERhhdoDp16"
+HYPERLIQUID_MAINNET_CHAIN_ID = "998"
 
 [[ports]]
 localPort = 5000
