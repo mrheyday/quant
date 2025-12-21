@@ -839,7 +839,7 @@ async def get_profit_vault_config():
         
         vault_config = orchestrator.get_profit_vault_config()
         vault_config["status"] = "active"
-        vault_config["supported_chains"] = [1, 56, 137, 42161, 10, 324, 8453, 43114, 100, 25, 998]
+        vault_config["supported_chains"] = [1, 56, 137, 42161, 10, 324, 8453, 43114, 100, 25, 998, 59144]
         
         return vault_config
         

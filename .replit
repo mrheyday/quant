@@ -75,6 +75,9 @@ CRONOS_MAINNET_RPC = "https://lb.drpc.live/cronos/At6wv_98sU0It0q2BTEcy9hAFSwe3h
 CRONOS_MAINNET_CHAIN_ID = "25"
 HYPERLIQUID_MAINNET_RPC = "https://lb.drpc.live/hyperliquid/At6wv_98sU0It0q2BTEcy9hAFSwe3h8R8JERhhdoDp16"
 HYPERLIQUID_MAINNET_CHAIN_ID = "998"
+LINEA_MAINNET_RPC = "https://linea.drpc.org"
+LINEA_MAINNET_WSS = "wss://linea.drpc.org"
+LINEA_MAINNET_CHAIN_ID = "59144"
 
 [[ports]]
 localPort = 5000
