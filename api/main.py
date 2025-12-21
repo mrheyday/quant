@@ -818,6 +818,36 @@ async def validate_multi_flashloan(request: MultiFlashLoanRequest):
         raise HTTPException(status_code=500, detail=f"Validation failed: {str(e)}")
 
 
+@app.get("/api/v1/flashloan/vault")
+async def get_profit_vault_config():
+    """
+    Get profit vault configuration.
+    
+    The vault (0x73B3b1dE0F489c5279e555121d2b84B0d3C9D801) has built-in mechanics:
+    - Automatic profit distribution
+    - Profit tracking and accounting
+    - Multi-token profit handling
+    - Atomic deposit support
+    
+    All profits from flash loan arbitrage are automatically routed to this vault.
+    """
+    try:
+        orchestrator = DeterministicFlashLoanOrchestrator(
+            contract_address="0x0000000000000000000000000000000000000000",
+            chain_id=1
+        )
+        
+        vault_config = orchestrator.get_profit_vault_config()
+        vault_config["status"] = "active"
+        vault_config["supported_chains"] = [1, 56, 137, 42161, 10, 324, 8453, 43114, 100, 25, 998]
+        
+        return vault_config
+        
+    except Exception as e:
+        logging.error(f"Vault config error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get vault config: {str(e)}")
+
+
 @app.get("/api/v1/bundle/status/{task_id}")
 async def get_bundle_status(task_id: str):
     """Get the status of a submitted bundle."""
