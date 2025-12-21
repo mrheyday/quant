@@ -25,12 +25,20 @@ contract CrossChainRouter is Ownable, ReentrancyGuard {
         bool active;
     }
 
+    // Prime Directive constants
+    uint256 public constant MIN_PROFIT_BPS = 50;  // 0.5% minimum profit
+    uint256 public constant BPS_DENOMINATOR = 10000;
+
     mapping(uint256 => ChainConfig) public chainConfigs;
     mapping(uint256 => bool) public supportedChains;
     mapping(address => bool) public authorizedExecutors;
+    
+    // Profit vault for automatic routing
+    address public profitVault;
 
     uint256 public totalCrossChainTrades;
     uint256 public totalCrossChainProfit;
+    uint256 public totalProfitRouted;
 
     event CrossChainArbitrageExecuted(
         uint256 indexed fromChain,
@@ -42,11 +50,15 @@ contract CrossChainRouter is Ownable, ReentrancyGuard {
     );
     event ChainConfigured(uint256 indexed chainId, address bridge, bool active);
     event ExecutorAuthorized(address indexed executor, bool authorized);
+    event ProfitRouted(address indexed vault, uint256 amount);
+    event ProfitVaultUpdated(address indexed oldVault, address indexed newVault);
 
     error UnsupportedChain(uint256 chainId);
     error UnauthorizedExecutor();
     error AmountOutOfRange(uint256 amount, uint256 min, uint256 max);
     error CrossChainFailed();
+    error ProfitVaultNotSet();
+    error ProfitMarginTooLow();
 
     modifier onlyAuthorized() {
         if (!authorizedExecutors[msg.sender] && msg.sender != owner()) {
@@ -54,9 +66,32 @@ contract CrossChainRouter is Ownable, ReentrancyGuard {
         }
         _;
     }
+    
+    modifier directiveEnforced() {
+        if (profitVault == address(0)) revert ProfitVaultNotSet();
+        _;
+    }
 
-    constructor() Ownable(msg.sender) {
+    constructor(address _profitVault) Ownable(msg.sender) {
+        profitVault = _profitVault;
         authorizedExecutors[msg.sender] = true;
+    }
+    
+    function setProfitVault(address _newVault) external onlyOwner {
+        require(_newVault != address(0), "Invalid vault");
+        address oldVault = profitVault;
+        profitVault = _newVault;
+        emit ProfitVaultUpdated(oldVault, _newVault);
+    }
+    
+    function _routeProfitToVault(uint256 amount) internal {
+        if (amount > 0 && profitVault != address(0)) {
+            (bool success, ) = profitVault.call{value: amount}("");
+            if (success) {
+                totalProfitRouted += amount;
+                emit ProfitRouted(profitVault, amount);
+            }
+        }
     }
 
     function executeCrossChainArbitrage(
@@ -65,7 +100,7 @@ contract CrossChainRouter is Ownable, ReentrancyGuard {
         address token,
         uint256 amount,
         uint256 minProfit
-    ) external payable onlyAuthorized nonReentrant returns (uint256 profit) {
+    ) external payable onlyAuthorized nonReentrant directiveEnforced returns (uint256 profit) {
         if (!supportedChains[fromChain]) revert UnsupportedChain(fromChain);
         if (!supportedChains[toChain]) revert UnsupportedChain(toChain);
 
@@ -87,9 +122,20 @@ contract CrossChainRouter is Ownable, ReentrancyGuard {
         );
 
         if (profit < minProfit) revert CrossChainFailed();
+        
+        // Validate profit margin (Prime Directive)
+        if (amount > 0) {
+            uint256 profitBps = (profit * BPS_DENOMINATOR) / amount;
+            if (profitBps < MIN_PROFIT_BPS) {
+                revert ProfitMarginTooLow();
+            }
+        }
 
         totalCrossChainTrades++;
         totalCrossChainProfit += profit;
+        
+        // Route profit to vault (Prime Directive)
+        _routeProfitToVault(profit);
 
         emit CrossChainArbitrageExecuted(
             fromChain,

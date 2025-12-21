@@ -33,11 +33,19 @@ contract FlashLoanEngine is Ownable, ReentrancyGuard {
         bool active;
     }
 
+    // Prime Directive constants
+    uint256 public constant MIN_PROFIT_BPS = 50;  // 0.5% minimum profit
+    uint256 public constant BPS_DENOMINATOR = 10000;
+
     mapping(bytes32 => FlashLoanProvider) public providers;
     mapping(address => bool) public authorizedCallers;
     
+    // Profit vault for automatic routing
+    address public profitVault;
+    
     uint256 public totalFlashLoans;
     uint256 public totalProfitGenerated;
+    uint256 public totalProfitRouted;
 
     event FlashLoanExecuted(
         address indexed provider,
@@ -47,10 +55,14 @@ contract FlashLoanEngine is Ownable, ReentrancyGuard {
     );
     event ProviderAdded(bytes32 indexed providerId, address provider, uint256 fee);
     event ProviderRemoved(bytes32 indexed providerId);
+    event ProfitRouted(address indexed vault, uint256 amount);
+    event ProfitVaultUpdated(address indexed oldVault, address indexed newVault);
 
     error UnauthorizedCaller();
     error ProviderNotActive();
     error InsufficientProfit();
+    error ProfitVaultNotSet();
+    error ProfitMarginTooLow();
 
     modifier onlyAuthorized() {
         if (!authorizedCallers[msg.sender] && msg.sender != owner()) {
@@ -58,16 +70,37 @@ contract FlashLoanEngine is Ownable, ReentrancyGuard {
         }
         _;
     }
+    
+    modifier directiveEnforced() {
+        if (profitVault == address(0)) revert ProfitVaultNotSet();
+        _;
+    }
 
-    constructor() Ownable(msg.sender) {
+    constructor(address _profitVault) Ownable(msg.sender) {
+        profitVault = _profitVault;
         authorizedCallers[msg.sender] = true;
+    }
+    
+    function setProfitVault(address _newVault) external onlyOwner {
+        require(_newVault != address(0), "Invalid vault");
+        address oldVault = profitVault;
+        profitVault = _newVault;
+        emit ProfitVaultUpdated(oldVault, _newVault);
+    }
+    
+    function _routeProfitToVault(address token, uint256 amount) internal {
+        if (amount > 0 && profitVault != address(0)) {
+            IERC20(token).safeTransfer(profitVault, amount);
+            totalProfitRouted += amount;
+            emit ProfitRouted(profitVault, amount);
+        }
     }
 
     function executeFlashLoanArbitrage(
         address[] memory path,
         uint256 amount,
         uint256 minProfit
-    ) external onlyAuthorized nonReentrant returns (uint256 profit) {
+    ) external onlyAuthorized nonReentrant directiveEnforced returns (uint256 profit) {
         require(path.length >= 2, "Invalid path");
 
         address tokenIn = path[0];
@@ -88,9 +121,20 @@ contract FlashLoanEngine is Ownable, ReentrancyGuard {
         if (profit < minProfit) {
             revert InsufficientProfit();
         }
+        
+        // Validate profit margin (Prime Directive)
+        if (amount > 0) {
+            uint256 profitBps = (profit * BPS_DENOMINATOR) / amount;
+            if (profitBps < MIN_PROFIT_BPS) {
+                revert ProfitMarginTooLow();
+            }
+        }
 
         totalFlashLoans++;
         totalProfitGenerated += profit;
+        
+        // Route profit to vault (Prime Directive)
+        _routeProfitToVault(tokenIn, profit);
 
         emit FlashLoanExecuted(address(0), tokenIn, amount, profit);
     }
