@@ -54,7 +54,7 @@ Comprehensive Python-based DeFi automation system with Solidity smart contracts 
 ### 9. **Stealth Anonymity** (`stealth_anonymity_system/`)
 - Privacy-preserving techniques
 
-## Smart Contracts (13 Active)
+## Smart Contracts (14 Active - NEW: DeterministicMultiFlashLoan)
 
 **Core Arbitrage & Execution**:
 - QuantumArbitrage.sol
@@ -79,6 +79,9 @@ Comprehensive Python-based DeFi automation system with Solidity smart contracts 
 
 **Vault & Fee Management**:
 - FeeVault.sol
+
+**NEW - Deterministic Multi-FlashLoan**:
+- DeterministicMultiFlashLoan.sol (Gas-optimized, MEV-resistant)
 
 ## Test Coverage - 104 Total Tests
 
