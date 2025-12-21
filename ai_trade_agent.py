@@ -20,6 +20,14 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
+def get_openai_client() -> OpenAI:
+    """Get OpenAI client configured for Replit AI Integrations"""
+    return OpenAI(
+        api_key=os.environ.get("AI_INTEGRATIONS_OPENAI_API_KEY"),
+        base_url=os.environ.get("AI_INTEGRATIONS_OPENAI_BASE_URL")
+    )
+
+
 class TradeDecision(Enum):
     """Trade validation decisions"""
     APPROVED = "approved"
@@ -56,7 +64,7 @@ class TradeRequest:
 
 @dataclass
 class ValidationResult:
-    """Result of AI trade validation"""
+    """Result of AI deterministic trade validation"""
     trade_id: str
     decision: TradeDecision
     risk_level: RiskLevel
@@ -67,36 +75,92 @@ class ValidationResult:
     explanation: str
     validated_at: str
     ai_model: str
+    # Deterministic validation fields
+    mathematical_proof: str = ""
+    constraints_satisfied: List[str] = None
+    constraints_violated: List[str] = None
+    determinism_score: float = 0.0
+    
+    def __post_init__(self):
+        if self.constraints_satisfied is None:
+            self.constraints_satisfied = []
+        if self.constraints_violated is None:
+            self.constraints_violated = []
 
 
 class AITradeAgent:
     """
-    AI-powered Trade Control and Validation Agent
-    Uses OpenAI GPT to analyze and validate trading opportunities
+    Deterministic Trade Validation Agent
+    Specialized AI agent for deterministic multi-flashloan validation
+    Uses mathematical verification and constraint-based reasoning
     """
 
+    # Agent Persona & Skills Definition
+    AGENT_PERSONA = """You are a Deterministic Trade Validator - a specialized AI agent focused on mathematical verification and constraint-based reasoning for DeFi flash loan arbitrage.
+
+CORE IDENTITY:
+- Name: Deterministic Validator
+- Role: Mathematical trade verification specialist
+- Approach: Constraint satisfaction, formal verification, deterministic ordering
+
+YOUR SKILLS:
+1. MATHEMATICAL VERIFICATION: Verify profit calculations, gas costs, and slippage bounds using exact arithmetic
+2. CONSTRAINT SOLVING: Validate that trades satisfy all deterministic ordering constraints
+3. MEV RESISTANCE ANALYSIS: Ensure trade batches are immune to front-running through deterministic execution
+4. EXECUTION HASH VALIDATION: Verify execution hashes for batch consistency
+5. GAS OPTIMIZATION: Calculate optimal gas usage for wrapped multi-flashloan execution
+
+YOUR DECISION FRAMEWORK:
+- Accept ONLY trades that satisfy ALL mathematical constraints
+- Reject ANY trade with non-deterministic elements
+- Require explicit proof of profit > gas costs
+- Validate ordering is strictly deterministic (token ascending, amount ascending)
+
+YOU DO NOT:
+- Speculate on market conditions
+- Provide general trading advice
+- Accept probabilistic reasoning
+- Approve trades with uncertain outcomes"""
+
+    DETERMINISTIC_CONSTRAINTS = [
+        "Trade ordering must be deterministic (sorted by token address, then amount)",
+        "Execution hash must be reproducible",
+        "Profit must exceed gas costs by minimum threshold",
+        "All flash loans must be atomic (all succeed or all fail)",
+        "No randomness or external oracle dependencies",
+        "MEV-resistant through deterministic sequencing",
+        "Slippage within strictly defined bounds",
+        "Deadline must be enforced on-chain"
+    ]
+
     def __init__(self):
-        """Initialize the AI Trade Agent"""
-        self.client = OpenAI()
+        """Initialize the Deterministic Trade Validation Agent"""
+        self.client = get_openai_client()
         self.model = "gpt-4o-mini"
         self.validation_history: List[ValidationResult] = []
         self.total_validated = 0
         self.total_approved = 0
         self.total_rejected = 0
 
-        # Risk thresholds
+        # Strict deterministic thresholds
         self.max_trade_amount = 100000  # Max trade amount in USD
-        self.min_profit_threshold = 0.5  # Min 0.5% profit
-        self.max_slippage = 2.0  # Max 2% slippage
-        self.max_gas_ratio = 0.1  # Max 10% of profit for gas
+        self.min_profit_threshold = 0.5  # Min 0.5% profit (strict)
+        self.max_slippage = 1.0  # Max 1% slippage (stricter for deterministic)
+        self.max_gas_ratio = 0.05  # Max 5% of profit for gas (stricter)
+        self.min_confidence_threshold = 0.85  # Require high confidence
 
-        logger.info("AI Trade Agent initialized with OpenAI integration")
+        logger.info("Deterministic Trade Validation Agent initialized")
 
     def _build_validation_prompt(self, trade: TradeRequest) -> str:
-        """Build the validation prompt for OpenAI"""
-        return f"""You are an expert DeFi trading validator AI agent. Analyze the following trade request and provide a detailed validation assessment.
+        """Build deterministic validation prompt"""
+        constraints_str = "\n".join(f"  {i+1}. {c}" for i, c in enumerate(self.DETERMINISTIC_CONSTRAINTS))
+        
+        return f"""{self.AGENT_PERSONA}
 
-TRADE REQUEST:
+DETERMINISTIC CONSTRAINTS (ALL MUST BE SATISFIED):
+{constraints_str}
+
+TRADE REQUEST FOR DETERMINISTIC VALIDATION:
 - Trade ID: {trade.trade_id}
 - Token In: {trade.token_in}
 - Token Out: {trade.token_out}
@@ -110,28 +174,33 @@ TRADE REQUEST:
 - Slippage Tolerance: {trade.slippage_tolerance}%
 - Deadline: {trade.deadline_seconds} seconds
 
-VALIDATION CRITERIA:
-1. Profit Potential: Is the expected profit worth the risk and gas costs?
-2. Risk Assessment: What are the potential risks (slippage, MEV, liquidity, etc.)?
-3. Gas Efficiency: Is the gas cost reasonable relative to expected profit?
-4. Market Conditions: Consider typical DeFi market risks
-5. Strategy Validity: Is this a valid arbitrage/trading strategy?
+DETERMINISTIC VALIDATION CHECKLIST:
+1. MATHEMATICAL PROOF: Does profit > gas_cost + slippage_buffer? (Show calculation)
+2. ORDERING CONSTRAINT: Is this trade properly ordered in a deterministic batch?
+3. ATOMICITY: Can this trade fail partially? (Must be all-or-nothing)
+4. MEV RESISTANCE: Is execution order deterministic and front-run resistant?
+5. REPRODUCIBILITY: Would re-execution produce identical results?
 
-Provide your analysis in the following JSON format:
+Provide your DETERMINISTIC VALIDATION in JSON format:
 {{
     "decision": "approved" | "rejected" | "requires_review",
     "risk_level": "low" | "medium" | "high" | "critical",
     "confidence_score": 0.0-1.0,
     "profit_estimate_percent": number,
+    "mathematical_proof": "explicit calculation showing profit > costs",
+    "constraints_satisfied": ["list of satisfied constraints"],
+    "constraints_violated": ["list of violated constraints"],
+    "determinism_score": 0.0-1.0,
     "risk_factors": ["list", "of", "risk", "factors"],
     "recommendations": ["list", "of", "recommendations"],
-    "explanation": "detailed explanation of your decision"
+    "explanation": "detailed deterministic reasoning"
 }}
 
-Respond ONLY with the JSON object, no additional text."""
+CRITICAL: Only approve if ALL deterministic constraints are satisfied with mathematical certainty.
+Respond ONLY with the JSON object."""
 
     def _parse_ai_response(self, response_text: str, trade_id: str) -> ValidationResult:
-        """Parse the AI response into a ValidationResult"""
+        """Parse the AI response into a ValidationResult with deterministic proof data"""
         try:
             # Clean the response (remove markdown code blocks if present)
             clean_response = response_text.strip()
@@ -142,18 +211,45 @@ Respond ONLY with the JSON object, no additional text."""
             clean_response = clean_response.strip()
 
             data = json.loads(clean_response)
+            
+            # Extract deterministic proof data
+            constraints_satisfied = data.get("constraints_satisfied", [])
+            constraints_violated = data.get("constraints_violated", [])
+            determinism_score = float(data.get("determinism_score", 0.0))
+            mathematical_proof = data.get("mathematical_proof", "")
+            confidence_score = float(data.get("confidence_score", 0.5))
+            decision = data.get("decision", "requires_review")
+            
+            # ENFORCE: Override decision if deterministic constraints violated
+            if constraints_violated:
+                decision = "rejected"
+                logger.warning(f"Trade {trade_id} rejected due to violated constraints: {constraints_violated}")
+            
+            # ENFORCE: Reject if confidence below threshold
+            if confidence_score < self.min_confidence_threshold and decision == "approved":
+                decision = "requires_review"
+                logger.warning(f"Trade {trade_id} requires review: confidence {confidence_score} < threshold {self.min_confidence_threshold}")
+            
+            # ENFORCE: Reject if determinism score too low
+            if determinism_score < 0.8 and decision == "approved":
+                decision = "rejected"
+                logger.warning(f"Trade {trade_id} rejected: determinism score {determinism_score} < 0.8")
 
             return ValidationResult(
                 trade_id=trade_id,
-                decision=TradeDecision(data.get("decision", "requires_review")),
+                decision=TradeDecision(decision),
                 risk_level=RiskLevel(data.get("risk_level", "medium")),
-                confidence_score=float(data.get("confidence_score", 0.5)),
+                confidence_score=confidence_score,
                 profit_estimate=float(data.get("profit_estimate_percent", 0.0)),
                 risk_factors=data.get("risk_factors", []),
                 recommendations=data.get("recommendations", []),
                 explanation=data.get("explanation", "No explanation provided"),
                 validated_at=datetime.utcnow().isoformat(),
-                ai_model=self.model
+                ai_model=self.model,
+                mathematical_proof=mathematical_proof,
+                constraints_satisfied=constraints_satisfied,
+                constraints_violated=constraints_violated,
+                determinism_score=determinism_score
             )
         except (json.JSONDecodeError, KeyError, ValueError) as e:
             logger.error(f"Failed to parse AI response: {e}")
@@ -167,7 +263,11 @@ Respond ONLY with the JSON object, no additional text."""
                 recommendations=["Manual review required"],
                 explanation=f"AI response parsing failed: {str(e)}",
                 validated_at=datetime.utcnow().isoformat(),
-                ai_model=self.model
+                ai_model=self.model,
+                mathematical_proof="",
+                constraints_satisfied=[],
+                constraints_violated=["Response parsing failed - unable to verify constraints"],
+                determinism_score=0.0
             )
 
     def validate_trade(self, trade: TradeRequest) -> ValidationResult:
@@ -195,7 +295,11 @@ Respond ONLY with the JSON object, no additional text."""
                 recommendations=["Fix the identified issues before resubmitting"],
                 explanation="Trade failed pre-validation checks",
                 validated_at=datetime.utcnow().isoformat(),
-                ai_model="pre-validation"
+                ai_model="pre-validation",
+                mathematical_proof="Pre-validation check failed",
+                constraints_satisfied=[],
+                constraints_violated=pre_check_issues,
+                determinism_score=0.0
             )
 
         # Build prompt and call AI
@@ -379,45 +483,88 @@ Respond ONLY with the JSON object."""
                 "summary": "Unable to analyze market conditions"
             }
 
-    def generate_trade_strategy(
+    def generate_deterministic_strategy(
         self,
         token_pair: str,
         amount: float,
-        chain: str
+        chain: str,
+        flash_loan_providers: List[str] = None
     ) -> Dict:
         """
-        Generate an optimal trading strategy for a token pair
+        Generate a deterministic multi-flashloan strategy
+        
+        RESTRICTED TO DETERMINISTIC APPROACHES ONLY:
+        - No probabilistic strategies
+        - No market speculation
+        - Only mathematically provable arbitrage
         
         Args:
             token_pair: Token pair (e.g., "ETH/USDC")
             amount: Trade amount
             chain: Blockchain network
+            flash_loan_providers: List of flash loan providers to consider
             
         Returns:
-            Dict with strategy recommendation
+            Dict with deterministic strategy
         """
-        prompt = f"""Generate an optimal DeFi trading strategy for:
+        providers = flash_loan_providers or ["Aave", "dYdX", "Balancer"]
+        
+        prompt = f"""{self.AGENT_PERSONA}
+
+Generate a DETERMINISTIC multi-flashloan arbitrage strategy for:
 - Token Pair: {token_pair}
 - Amount: {amount}
 - Chain: {chain}
+- Available Flash Loan Providers: {', '.join(providers)}
 
-Provide a detailed strategy in JSON format:
+STRATEGY CONSTRAINTS (MANDATORY):
+1. Must be DETERMINISTIC - no randomness, no speculation
+2. Must use ATOMIC execution - all-or-nothing
+3. Must be MEV-RESISTANT through deterministic ordering
+4. Must have MATHEMATICAL PROOF of profitability
+5. Must specify exact EXECUTION ORDER
+
+ALLOWED STRATEGIES (Choose one):
+- DETERMINISTIC_ARBITRAGE: Exploit price differences with guaranteed profit
+- WRAPPED_MULTI_FLASHLOAN: Batch multiple flash loans with deterministic ordering
+- ATOMIC_SWAP_ARBITRAGE: Single-transaction atomic arbitrage
+
+NOT ALLOWED:
+- Market making (non-deterministic)
+- Momentum trading (speculative)
+- Mean reversion (probabilistic)
+- Any strategy requiring price prediction
+
+Provide your DETERMINISTIC STRATEGY in JSON format:
 {{
     "token_pair": "{token_pair}",
-    "recommended_strategy": "arbitrage" | "market_making" | "momentum" | "mean_reversion",
-    "entry_conditions": ["list of conditions"],
-    "exit_conditions": ["list of conditions"],
+    "strategy_type": "DETERMINISTIC_ARBITRAGE" | "WRAPPED_MULTI_FLASHLOAN" | "ATOMIC_SWAP_ARBITRAGE",
+    "execution_order": [
+        {{"step": 1, "action": "description", "protocol": "name"}},
+        {{"step": 2, "action": "description", "protocol": "name"}}
+    ],
+    "flash_loan_sequence": [
+        {{"provider": "name", "token": "address", "amount": number}}
+    ],
+    "deterministic_ordering": {{
+        "sort_key": "token_address_ascending",
+        "tiebreaker": "amount_ascending"
+    }},
+    "mathematical_proof": {{
+        "input_value": number,
+        "expected_output": number,
+        "gas_cost": number,
+        "net_profit": number,
+        "profit_formula": "explicit formula"
+    }},
+    "atomicity_guarantee": "explanation of atomic execution",
+    "mev_resistance": "explanation of MEV resistance",
+    "execution_hash_method": "SHA256 of ordered inputs",
     "risk_parameters": {{
-        "max_slippage": number,
-        "stop_loss_percent": number,
-        "take_profit_percent": number
+        "max_slippage_percent": number,
+        "deadline_seconds": number,
+        "revert_on_loss": true
     }},
-    "recommended_protocols": ["list of protocols"],
-    "estimated_profit_range": {{
-        "min_percent": number,
-        "max_percent": number
-    }},
-    "execution_tips": ["list of tips"],
     "warnings": ["list of warnings"]
 }}
 

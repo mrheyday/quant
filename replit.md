@@ -22,6 +22,20 @@ Comprehensive Python-based DeFi automation system with Solidity smart contracts 
 - autonomous_decision_maker.py - Makes trading decisions
 - assessment_orchestrator.py - Evaluates trades (4-factor)
 
+### 1b. **Deterministic AI Trade Validation** (`ai_trade_agent.py`)
+- **Specialized AI Agent** for deterministic multi-flashloan validation
+- Uses mathematical verification and constraint-based reasoning
+- Restricted to deterministic solving approaches ONLY (no speculation, probabilistic methods, or market prediction)
+- **Core Skills**: Mathematical verification, Constraint solving, MEV resistance analysis, Execution hash validation, Gas optimization
+- **API Endpoints**: `/api/v1/ai/validate`, `/api/v1/ai/batch-validate`, `/api/v1/ai/strategy`, `/api/v1/ai/stats`, `/api/v1/ai/constraints`
+- **Deterministic Constraints Enforced**:
+  - Trade ordering must be deterministic (sorted by token address, then amount)
+  - Execution hash must be reproducible
+  - Profit must exceed gas costs by minimum threshold
+  - All flash loans must be atomic (all succeed or all fail)
+  - No randomness or external oracle dependencies
+  - MEV-resistant through deterministic sequencing
+
 ### 2. **Zero Capital Engine** (`zero_capital_engine/`)
 - Flash loan arbitrage
 - Capital optimization pipeline

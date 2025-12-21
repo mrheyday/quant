@@ -1,9 +1,11 @@
 """
 FastAPI backend for the Quantum DeFi Trading Platform.
 Provides REST endpoints for trades, positions, market data, and ML predictions.
+Includes AI-powered deterministic trade validation.
 """
 
 import os
+import logging
 from datetime import datetime, timedelta
 from typing import List, Optional
 from decimal import Decimal
@@ -15,6 +17,10 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, desc
 
 import models
+from ai_trade_agent import (
+    AITradeAgent, TradeRequest as AITradeRequest, 
+    ValidationResult, TradeDecision, RiskLevel, get_agent
+)
 from models import (
     get_db, init_db,
     Trade, Position, MarketData, ArbitrageOpportunity, 
@@ -441,3 +447,224 @@ async def get_chain_stats(db: Session = Depends(get_db)):
         })
     
     return stats
+
+
+# ============================================================================
+# AI TRADE VALIDATION ENDPOINTS
+# ============================================================================
+
+class AITradeValidationRequest(BaseModel):
+    """Request model for AI trade validation"""
+    trade_id: str
+    token_in: str
+    token_out: str
+    amount_in: float
+    expected_amount_out: float
+    chain: str
+    strategy_type: str = "deterministic_arbitrage"
+    gas_estimate: float = 0.0
+    source_protocol: Optional[str] = None
+    target_protocol: Optional[str] = None
+    slippage_tolerance: float = 0.5
+    deadline_seconds: int = 300
+
+
+class AIValidationResponse(BaseModel):
+    """Response model for AI deterministic trade validation"""
+    trade_id: str
+    decision: str
+    risk_level: str
+    confidence_score: float
+    profit_estimate: float
+    risk_factors: List[str]
+    recommendations: List[str]
+    explanation: str
+    validated_at: str
+    ai_model: str
+    # Deterministic proof data
+    mathematical_proof: str = ""
+    constraints_satisfied: List[str] = []
+    constraints_violated: List[str] = []
+    determinism_score: float = 0.0
+
+
+class DeterministicStrategyRequest(BaseModel):
+    """Request model for deterministic strategy generation"""
+    token_pair: str
+    amount: float
+    chain: str
+    flash_loan_providers: Optional[List[str]] = None
+
+
+@app.post("/api/v1/ai/validate", response_model=AIValidationResponse)
+async def validate_trade_with_ai(request: AITradeValidationRequest):
+    """
+    Validate a trade using the Deterministic AI Trade Agent.
+    
+    The agent uses mathematical verification and constraint-based reasoning
+    to ensure trades meet all deterministic requirements.
+    """
+    try:
+        agent = get_agent()
+        
+        trade_request = AITradeRequest(
+            trade_id=request.trade_id,
+            token_in=request.token_in,
+            token_out=request.token_out,
+            amount_in=request.amount_in,
+            expected_amount_out=request.expected_amount_out,
+            chain=request.chain,
+            strategy_type=request.strategy_type,
+            gas_estimate=request.gas_estimate,
+            timestamp=datetime.utcnow().isoformat(),
+            source_protocol=request.source_protocol,
+            target_protocol=request.target_protocol,
+            slippage_tolerance=request.slippage_tolerance,
+            deadline_seconds=request.deadline_seconds
+        )
+        
+        result = agent.validate_trade(trade_request)
+        
+        return AIValidationResponse(
+            trade_id=result.trade_id,
+            decision=result.decision.value,
+            risk_level=result.risk_level.value,
+            confidence_score=result.confidence_score,
+            profit_estimate=result.profit_estimate,
+            risk_factors=result.risk_factors,
+            recommendations=result.recommendations,
+            explanation=result.explanation,
+            validated_at=result.validated_at,
+            ai_model=result.ai_model,
+            mathematical_proof=result.mathematical_proof,
+            constraints_satisfied=result.constraints_satisfied,
+            constraints_violated=result.constraints_violated,
+            determinism_score=result.determinism_score
+        )
+        
+    except Exception as e:
+        logging.error(f"AI validation error: {e}")
+        raise HTTPException(status_code=500, detail=f"AI validation failed: {str(e)}")
+
+
+@app.post("/api/v1/ai/batch-validate")
+async def batch_validate_trades(requests: List[AITradeValidationRequest]):
+    """
+    Validate multiple trades in batch using the Deterministic AI Agent.
+    """
+    try:
+        agent = get_agent()
+        
+        trade_requests = [
+            AITradeRequest(
+                trade_id=req.trade_id,
+                token_in=req.token_in,
+                token_out=req.token_out,
+                amount_in=req.amount_in,
+                expected_amount_out=req.expected_amount_out,
+                chain=req.chain,
+                strategy_type=req.strategy_type,
+                gas_estimate=req.gas_estimate,
+                timestamp=datetime.utcnow().isoformat(),
+                source_protocol=req.source_protocol,
+                target_protocol=req.target_protocol,
+                slippage_tolerance=req.slippage_tolerance,
+                deadline_seconds=req.deadline_seconds
+            )
+            for req in requests
+        ]
+        
+        results = agent.batch_validate(trade_requests)
+        
+        return {
+            "validated_count": len(results),
+            "results": [
+                {
+                    "trade_id": r.trade_id,
+                    "decision": r.decision.value,
+                    "risk_level": r.risk_level.value,
+                    "confidence_score": r.confidence_score
+                }
+                for r in results
+            ]
+        }
+        
+    except Exception as e:
+        logging.error(f"Batch validation error: {e}")
+        raise HTTPException(status_code=500, detail=f"Batch validation failed: {str(e)}")
+
+
+@app.post("/api/v1/ai/strategy")
+async def generate_deterministic_strategy(request: DeterministicStrategyRequest):
+    """
+    Generate a deterministic multi-flashloan strategy.
+    
+    RESTRICTED TO DETERMINISTIC APPROACHES ONLY:
+    - No probabilistic strategies
+    - No market speculation
+    - Only mathematically provable arbitrage
+    """
+    try:
+        agent = get_agent()
+        
+        strategy = agent.generate_deterministic_strategy(
+            token_pair=request.token_pair,
+            amount=request.amount,
+            chain=request.chain,
+            flash_loan_providers=request.flash_loan_providers
+        )
+        
+        return strategy
+        
+    except Exception as e:
+        logging.error(f"Strategy generation error: {e}")
+        raise HTTPException(status_code=500, detail=f"Strategy generation failed: {str(e)}")
+
+
+@app.get("/api/v1/ai/stats")
+async def get_ai_agent_statistics():
+    """Get statistics from the Deterministic AI Trade Agent."""
+    try:
+        agent = get_agent()
+        stats = agent.get_statistics()
+        
+        return {
+            "agent_type": "Deterministic Trade Validator",
+            "persona": "Mathematical verification specialist",
+            "constraints": agent.DETERMINISTIC_CONSTRAINTS,
+            "statistics": stats
+        }
+        
+    except Exception as e:
+        logging.error(f"Stats retrieval error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get stats: {str(e)}")
+
+
+@app.get("/api/v1/ai/constraints")
+async def get_deterministic_constraints():
+    """Get the list of deterministic constraints enforced by the AI agent."""
+    try:
+        agent = get_agent()
+        
+        return {
+            "agent_persona": "Deterministic Trade Validator",
+            "core_skills": [
+                "Mathematical verification",
+                "Constraint solving",
+                "MEV resistance analysis",
+                "Execution hash validation",
+                "Gas optimization"
+            ],
+            "deterministic_constraints": agent.DETERMINISTIC_CONSTRAINTS,
+            "thresholds": {
+                "max_trade_amount": agent.max_trade_amount,
+                "min_profit_threshold_percent": agent.min_profit_threshold,
+                "max_slippage_percent": agent.max_slippage,
+                "max_gas_ratio": agent.max_gas_ratio,
+                "min_confidence_threshold": agent.min_confidence_threshold
+            }
+        }
+        
+    except Exception as e:
+        logging.error(f"Constraints retrieval error: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to get constraints: {str(e)}")
