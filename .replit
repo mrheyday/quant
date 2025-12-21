@@ -57,6 +57,8 @@ ETHEREUM_MAINNET_RPC = "https://ethereum-rpc.publicnode.com"
 ETHEREUM_MAINNET_CHAIN_ID = "1"
 BSC_MAINNET_RPC = "https://bsc-rpc.publicnode.com"
 BSC_MAINNET_CHAIN_ID = "56"
+POLYGON_MAINNET_RPC = "https://lb.drpc.live/polygon/At6wv_98sU0It0q2BTEcy9hAFSwe3h8R8JERhhdoDp16"
+POLYGON_MAINNET_CHAIN_ID = "137"
 
 [[ports]]
 localPort = 5000
