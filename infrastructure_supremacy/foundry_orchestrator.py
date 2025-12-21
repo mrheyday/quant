@@ -6,6 +6,8 @@ Python-Foundry bridge for contract deployment and execution.
 import subprocess
 import json
 import os
+import re
+import shlex
 import logging
 from typing import Dict, List, Any, Optional
 from dataclasses import dataclass
@@ -18,6 +20,14 @@ except ImportError:
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Pattern for valid Solidity contract names (alphanumeric and underscores only)
+VALID_CONTRACT_NAME_PATTERN = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
+
+
+def _validate_contract_name(name: str) -> bool:
+    """Validate contract name contains only safe characters."""
+    return bool(VALID_CONTRACT_NAME_PATTERN.match(name)) and len(name) <= 128
 
 
 @dataclass
